@@ -24,8 +24,23 @@ que se daban por perdidas. El botón **Cuaderno** arma ese PDF (A5/A4, compacto 
 - **Copia de seguridad** (`.tar.gz` verificado) y **Restaurar** (valida el archivo; nunca borra lo actual, lo deja al lado).
 - **Sincronizar** (`git pull --rebase` + `git push`, si el almacén tiene remoto) **Ayuda** (F1) y **Acerca de**.
 
-## Instalar (Debian/Ubuntu)
-    sudo apt install pass git python3-gi gir1.2-gtk-3.0
+## Capturas
+![Ventana principal](docs/img/principal.png)
+
+| Armar el cuaderno | Una página del cuaderno | Formato compacto (dos columnas) |
+|---|---|---|
+| ![Ventana del cuaderno](docs/img/cuaderno-ventana.png) | ![Página del cuaderno](docs/img/cuaderno-pagina.png) | ![Cuaderno compacto](docs/img/cuaderno-compacto.png) |
+
+(Datos de ejemplo inventados; las capturas se hicieron con un almacén de prueba.)
+
+## Instalar con el paquete .deb (lo más fácil)
+Bajá `claves_<versión>_all.deb` de [Releases](https://github.com/camammoli/claves-app/releases) e instalalo:
+
+    sudo apt install ./claves_0.4.4_all.deb
+
+(trae como dependencias `pass`, `gnupg`, `python3-gi`, `python3-cairo` y GTK 3). Después buscá «Claves» en el menú. Para armar el `.deb` vos mismo: `packaging/build-deb.sh`.
+
+    sudo apt install pass git gnupg python3-gi python3-cairo gir1.2-gtk-3.0
     git clone https://github.com/camammoli/claves-app.git && cd claves-app
     python3 claves.py                # usa ~/.password-store (o PASSWORD_STORE_DIR)
     python3 claves.py --store RUTA   # otro almacén (para probar sobre una copia)

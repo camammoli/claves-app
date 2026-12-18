@@ -2,6 +2,12 @@
 
 Ideas pedidas para más adelante (no hechas):
 
+- [ ] **App bilingüe / multilingüe** (pedido 18/12): empezar por español + inglés (gettext, cadenas fuera del código, idioma automático según el sistema y elegible en Configuración); después otros idiomas. Va despacio.
+- [ ] Video corto (5 min) para el canal de YouTube mostrando el cuaderno impreso.
+- [ ] Página del proyecto en mammoli.ar con capturas.
+- [ ] Difusión: comunidades de `pass`, r/linuxespanol, r/linux, Mastodon, foros de Debian/Ubuntu en español; repetir cuando salga una versión importante.
+- [ ] Publicar el .deb en un repositorio APT propio (hoy se baja desde Releases) y/o empaquetar para Flatpak/AUR.
+
 - [ ] **Exportar a texto plano** para migrar a otro sistema (propuesto 18/12): por defecto un archivo cifrado con otra frase; también CSV (Bitwarden/KeePass/navegador) y texto legible, estos últimos con confirmación y aviso de borrar el archivo después; elegir carpetas; permisos 0600.
 - [ ] Recordatorio automático (en la app) de reimprimir el cuaderno cada 3 meses, al abrir Claves.
 - [ ] Cuaderno: impresión directa desde la app (hoy se guarda el PDF o se abre en el visor).
