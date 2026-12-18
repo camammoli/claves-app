@@ -9,7 +9,7 @@ Uso:  claves.py [--store RUTA]      (por defecto PASSWORD_STORE_DIR o ~/.passwor
 import hashlib, os, secrets, shutil, string, subprocess, sys, tarfile, tempfile, threading, time
 from pathlib import Path
 
-VERSION = '0.3.4'
+VERSION = '0.3.5'
 FECHA_VERSION = '17/12/2026'
 CLIP_SEGUNDOS = 45
 AQUI = Path(__file__).resolve().parent
@@ -1032,6 +1032,7 @@ def main():
                            f'Python {sys.version.split()[0]} · GTK {Gtk.get_major_version()}.{Gtk.get_minor_version()}.{Gtk.get_micro_version()}\n'
                            f'Formato guardado en: {dir_config() / "plantilla.txt"}')
             d.set_authors(['Carlos Mammoli (idea, pedidos y pruebas)', 'Hecho con Claude (Anthropic)'])
+            d.add_credit_section('Beta tester', ['Eliana'])
             d.set_copyright('© 2026 Carlos Mammoli — MG Digital'); d.set_license_type(Gtk.License.MIT_X11)
             d.set_website('https://github.com/camammoli/claves-app'); d.set_website_label('github.com/camammoli/claves-app')
             try: d.set_logo(GdkPixbuf.Pixbuf.new_from_file_at_size(str(AQUI / 'claves.png'), 96, 96))

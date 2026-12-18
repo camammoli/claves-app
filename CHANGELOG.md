@@ -1,5 +1,8 @@
 # Historial de cambios
 
+## 0.3.5 — 17/12/2026
+- Créditos: Eliana como beta tester (ventana «Acerca de» y README).
+
 ## 0.3.4 — 17/12/2026
 - **Sincronizar** queda gris si la carpeta del almacén no es un repositorio git propio (un repo que la contenga desde más arriba ya no cuenta) o si no tiene remoto; el cuadro al pasar el mouse explica el motivo.
 
