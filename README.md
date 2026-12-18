@@ -13,6 +13,7 @@ La clave (o el usuario, que es la segunda línea) se copia al portapapeles y se 
 - Crear (con selector de carpeta), editar, mover/renombrar (árbol de carpetas + «Crear carpeta»), borrar con confirmación.
 - **Generador de claves** configurable, con medidor de fortaleza y tiempo estimado de fuerza bruta.
 - **Formato**: plantilla editable que se sugiere en las entradas nuevas.
+- **Cuaderno impreso**: PDF (A5/A4) con portada, índice con páginas y un renglón de notas por entrada, armado en memoria; es el respaldo en papel que no depende de GPG.
 - **Copia de seguridad** (`.tar.gz` verificado) y **Restaurar** (valida el archivo; nunca borra lo actual, lo deja al lado).
 - **Sincronizar** (`git pull --rebase` + `git push`, si el almacén tiene remoto) **Ayuda** (F1) y **Acerca de**.
 

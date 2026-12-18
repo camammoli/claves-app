@@ -39,6 +39,16 @@ El botón **Configuración** (arriba) tiene dos opciones, que se recuerdan para 
 - Mientras creás una entrada, el resto de la ventana está bloqueado; lo mismo al editar: primero terminá (Guardar/Crear) o cancelá.
 - El formulario tiene **Generar clave**, **Insertar formato** (agrega la plantilla al final), **Cancelar** y **Crear**.
 
+## Cuaderno impreso (botón Cuaderno)
+- Arma un **PDF para imprimir** con tus claves, pensado como respaldo en papel que no depende de GPG, del disco ni de ningún programa.
+- Elegís qué carpetas incluir (todas por defecto), el papel (**A5** para cuaderno o **A4**) y si querés el renglón «Notas» en cada entrada.
+- Tiene portada, **índice con número de página**, fecha y versión al pie de cada hoja, letra monoespaciada grande que distingue 0/O y 1/l/I, la clave (primera línea) en negrita y un renglón para anotar cambios a mano.
+- Lee las entradas con GPG (si pide la frase, escribila). El PDF se arma en **memoria** (`/dev/shm`, permisos solo tuyos) y se borra solo al cerrar Claves.
+- **Guardar PDF…** lo copia donde elijas (con permisos solo para vos). **Abrir para imprimir** lo muestra en el visor de PDF.
+- Cuidado: el papel (y el PDF) tienen las claves en claro. Guardalo bajo llave, destruilo cuando lo reemplaces y, si guardaste el PDF, borralo y vaciá la papelera. Si la impresora es de red, el texto viaja sin cifrar.
+- La ventana te dice cuándo fue el último cuaderno y te avisa si pasaron más de 90 días: conviene reimprimirlo cada tres meses.
+- Las entradas que no se puedan leer se listan al final; no entran al cuaderno.
+
 ## Crear una carpeta (botón Nueva carpeta)
 - Está arriba, al lado de **Nueva**. Abre un formulario con **Dentro de** (la carpeta donde va a colgar) y **Nombre**.
 - **Dentro de** arranca en la carpeta que tengas elegida; si tenías una entrada elegida, en la carpeta de esa entrada; si no había nada elegido, en la raíz. Podés elegir otra de la lista o la raíz.

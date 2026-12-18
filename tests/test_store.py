@@ -112,5 +112,8 @@ claves.guardar_opciones({'clip_segundos': 30, 'ocultar_segundos': 120}); op = cl
 res.append(ok(op == {'clip_segundos': 30, 'ocultar_segundos': 120}, 'las dos opciones se guardan juntas'))
 claves.guardar_opciones({'clip_segundos': 30, 'ocultar_segundos': 99999}); res.append(ok(claves.leer_opciones()['ocultar_segundos'] == claves.OCULTAR_MAX, 'ocultar: máximo respetado'))
 claves.guardar_opciones({'clip_segundos': 30, 'ocultar_segundos': -5}); res.append(ok(claves.leer_opciones()['ocultar_segundos'] == 0, 'ocultar: negativo -> 0'))
+pdf = os.path.join(tmp, 'c.pdf'); npag = claves.generar_cuaderno([('A/uno', 'Xk9$0Ol1I\nusuario: u'), ('B/dos', 'otra\n' + 'larga ' * 80)], pdf, 'A5')
+res.append(ok(npag >= 3 and open(pdf, 'rb').read(5) == b'%PDF-', 'cuaderno: genera un PDF con portada, índice y cuerpo'))
+res.append(ok(claves.generar_cuaderno([], os.path.join(tmp, 'v.pdf'), 'A4') >= 3, 'cuaderno: también con almacén vacío (A4)'))
 shutil.rmtree(tmp, ignore_errors=True)
 print('\nTODO OK' if all(res) else '\nHAY FALLAS'); sys.exit(0 if all(res) else 1)

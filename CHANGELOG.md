@@ -1,5 +1,8 @@
 # Historial de cambios
 
+## 0.4.0 — 18/12/2026
+- **Cuaderno impreso**: botón *Cuaderno* que arma un PDF (A5 o A4) con las carpetas que elijas: portada, índice con páginas, fecha en cada hoja, letra monoespaciada clara y renglón de notas. Se genera en memoria (`/dev/shm`) y se borra al cerrar; se puede guardar o abrir en el visor para imprimir. Avisa si el último cuaderno tiene más de 90 días.
+
 ## 0.3.8 — 18/12/2026
 - Botón **Nueva carpeta** (arriba, junto a Nueva): crea una carpeta que cuelga de la carpeta elegida (o de la carpeta de la entrada elegida) o de la raíz, con selector de «Dentro de» y vista previa de la ruta. Queda elegida al crearla.
 - Créditos: Eliana Noelia Gómez, beta tester (ventana «Acerca de» y README).
