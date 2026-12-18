@@ -1,0 +1,898 @@
+#!/usr/bin/env python3
+"""Claves — ventana simple para el almacén de `pass` (reemplazo de QtPass).
+
+Idea central: NUNCA guarda una copia del árbol. Lee el disco cada vez que hace falta (al abrir, al volver a la
+ventana, después de cada acción), así no puede mostrar ni editar algo que ya se movió o se borró.
+No tiene criptografía propia: todo lo hace el comando `pass` (GPG, recifrado, mv, rm) y git.
+Uso:  claves.py [--store RUTA]      (por defecto PASSWORD_STORE_DIR o ~/.password-store)
+"""
+import hashlib, os, secrets, shutil, string, subprocess, sys, tarfile, tempfile, threading, time
+from pathlib import Path
+
+VERSION = '0.3.0'
+FECHA_VERSION = '17/12/2026'
+CLIP_SEGUNDOS = 45
+AQUI = Path(__file__).resolve().parent
+PLANTILLA_ORIGINAL = 'clave / password\nusuario\n# fecha\n# comentarios\n'
+
+
+# ───────────────────────── configuración (plantilla editable) ─────────────────────────
+def dir_config():
+    return Path(os.environ.get('CLAVES_CONFIG_DIR') or (Path(os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config') / 'claves'))
+
+def leer_plantilla():
+    f = dir_config() / 'plantilla.txt'
+    try:
+        t = f.read_text(encoding='utf8')
+        return t if t.strip() else PLANTILLA_ORIGINAL
+    except OSError:
+        return PLANTILLA_ORIGINAL
+
+def guardar_plantilla(texto):
+    d = dir_config(); d.mkdir(parents=True, exist_ok=True)
+    (d / 'plantilla.txt').write_text(texto if texto.endswith('\n') else texto + '\n', encoding='utf8')
+
+
+SIN_VERIFICAR = '[sin-verificar] '   # prefijo del aviso cuando se guardó pero no se pudo releer
+
+# ───────────────────────── lógica (sin ventana, se prueba sola) ─────────────────────────
+class Store:
+    def __init__(self, root):
+        self.root = Path(root).expanduser()
+
+    def _env(self):
+        e = os.environ.copy()
+        e['PASSWORD_STORE_DIR'] = str(self.root)
+        return e
+
+    def pass_(self, args, entrada=None, timeout=180):
+        """Corre `pass ...`. Devuelve (código, salida, error). Nunca lanza excepción."""
+        try:
+            r = subprocess.run(['pass'] + args, input=entrada, capture_output=True, text=True, env=self._env(), timeout=timeout)
+            return r.returncode, r.stdout, r.stderr.strip()
+        except subprocess.TimeoutExpired:
+            return 124, '', 'Se acabó el tiempo esperando a GPG (¿la ventana de la frase quedó abierta?).'
+        except FileNotFoundError:
+            return 127, '', 'No encuentro el comando `pass`. Instalalo con: sudo apt install pass'
+
+    def git(self, args, timeout=180):
+        try:
+            r = subprocess.run(['git', '-C', str(self.root)] + args, capture_output=True, text=True, timeout=timeout)
+            return r.returncode, (r.stdout + r.stderr).strip()
+        except Exception as e:
+            return 1, str(e)
+
+    # --- lectura del disco (siempre fresca) ---
+    def archivo(self, ruta):
+        return self.root / (ruta + '.gpg')
+
+    def existe(self, ruta):
+        return self.archivo(ruta).is_file()
+
+    def es_carpeta(self, ruta):
+        return (self.root / ruta).is_dir()
+
+    def arbol(self):
+        """Lista de (ruta_relativa, es_carpeta) ordenada: carpetas primero dentro de cada nivel."""
+        res = []
+        def rec(base, prefijo):
+            try:
+                nombres = sorted(os.listdir(base), key=lambda n: (not (base / n).is_dir(), n.lower()))
+            except OSError:
+                return
+            for n in nombres:
+                if n.startswith('.'):
+                    continue
+                p = base / n
+                if p.is_dir():
+                    res.append((prefijo + n, True)); rec(p, prefijo + n + '/')
+                elif n.endswith('.gpg'):
+                    res.append((prefijo + n[:-4], False))
+        rec(self.root, '')
+        return res
+
+    def mtime(self, ruta):
+        try:
+            return self.archivo(ruta).stat().st_mtime_ns
+        except OSError:
+            return None
+
+    def hay_remoto(self):
+        rc, out = self.git(['remote'])
+        return rc == 0 and bool(out.strip())
+
+    # --- operaciones (todas verifican el resultado en el disco) ---
+    def mostrar(self, ruta):
+        if not self.existe(ruta):
+            return 2, '', 'Esa entrada ya no existe (se movió o se borró). Recargá la lista.'
+        return self.pass_(['show', ruta])
+
+    def guardar(self, ruta, texto, mtime_esperado=None, crear=False):
+        """Guarda y VERIFICA releyendo. Si `mtime_esperado` no coincide, no pisa: devuelve error."""
+        existe = self.existe(ruta)
+        if not crear:
+            if not existe:
+                return False, 'La entrada ya no existe en el disco (se movió o se borró). No se guardó; tu texto sigue en pantalla.'
+            if mtime_esperado is not None and self.mtime(ruta) != mtime_esperado:
+                return False, 'Esta entrada cambió en el disco desde que la abriste (otra ventana, otra compu o la sincronización). No se guardó para no pisar el cambio; tu texto sigue en pantalla.'
+        elif existe:
+            return False, 'Ya existe una entrada con ese nombre.'
+        if not texto.endswith('\n'):
+            texto += '\n'
+        rc, _, err = self.pass_(['insert', '-m', '-f', ruta], entrada=texto)
+        if rc != 0:
+            return False, 'No se pudo guardar: ' + (err or 'error desconocido de pass.')
+        rc, out, err = self.pass_(['show', ruta])
+        if rc != 0:   # se escribió bien (cifrar no pide frase) pero no se pudo descifrar para comprobar: p. ej. venció la sesión y se canceló la ventana de la frase
+            return False, SIN_VERIFICAR + 'Se guardó, pero no pude comprobarlo porque no se pudo descifrar' + (f' ({err})' if err else '') + '. Abrila de nuevo y confirmá que quedó bien.'
+        if out.rstrip('\n') != texto.rstrip('\n'):
+            return False, 'Se guardó pero la verificación falló (lo releído no coincide). Revisá la entrada antes de cerrar.' + (' ' + err if err else '')
+        return True, ''
+
+    def mover(self, origen, destino):
+        if not (self.existe(origen) or self.es_carpeta(origen)):
+            return False, 'Lo que querés mover ya no existe. Recargá la lista.'
+        if self.existe(destino) or self.es_carpeta(destino):
+            return False, 'Ya hay algo con el nombre de destino.'
+        rc, _, err = self.pass_(['mv', origen, destino])
+        if rc != 0:
+            return False, 'No se pudo mover: ' + (err or 'error de pass.')
+        if self.existe(origen) or self.es_carpeta(origen):
+            return False, 'pass dijo que sí, pero el origen sigue ahí. Recargá y revisá.'
+        if not (self.existe(destino) or self.es_carpeta(destino)):
+            return False, 'pass dijo que sí, pero no veo el destino. Recargá y revisá.'
+        return True, ''
+
+    def crear_carpeta(self, ruta):
+        ruta = ruta.strip().strip('/')
+        if not ruta or '..' in ruta.split('/') or any(p.startswith('.') or not p.strip() for p in ruta.split('/')):
+            return False, 'Nombre de carpeta no válido.'
+        if self.existe(ruta) or self.es_carpeta(ruta):
+            return False, 'Ya existe algo con ese nombre.'
+        try:
+            (self.root / ruta).mkdir(parents=True)
+        except OSError as e:
+            return False, f'No se pudo crear la carpeta: {e}'
+        return (True, '') if self.es_carpeta(ruta) else (False, 'No se pudo comprobar que la carpeta quedó creada.')
+
+    def borrar(self, ruta):
+        carpeta = self.es_carpeta(ruta)
+        if not (carpeta or self.existe(ruta)):
+            return False, 'Ya no existe. Recargá la lista.'
+        rc, _, err = self.pass_(['rm', '-r', '-f', ruta] if carpeta else ['rm', '-f', ruta])
+        if rc != 0:
+            return False, 'No se pudo borrar: ' + (err or 'error de pass.')
+        if self.existe(ruta) or self.es_carpeta(ruta):
+            return False, 'pass dijo que sí, pero sigue ahí. Recargá y revisá.'
+        return True, ''
+
+    def contar(self, ruta=''):
+        return sum(1 for p, c in self.arbol() if not c and (not ruta or p == ruta or p.startswith(ruta + '/')))
+
+    def sincronizar(self):
+        if not self.hay_remoto():
+            return False, 'Este almacén no tiene un repositorio remoto configurado.'
+        rc, out = self.git(['pull', '--rebase'])
+        if rc != 0:
+            self.git(['rebase', '--abort'])
+            return False, 'No se pudo traer lo nuevo (queda todo como estaba):\n' + out[-600:]
+        rc2, out2 = self.git(['push'])
+        if rc2 != 0:
+            return False, 'Se trajo lo nuevo, pero no se pudo subir:\n' + out2[-600:]
+        return True, 'Sincronizado.'
+
+    # --- copia de seguridad y restauración ---
+    def copia_seguridad(self, destino):
+        """Comprime TODO el almacén (entradas cifradas, .gpg-id y el historial git) en un .tar.gz y verifica."""
+        destino = Path(destino)
+        if not self.root.is_dir():
+            return False, 'No existe el almacén.'
+        try:
+            with tarfile.open(destino, 'w:gz') as t:
+                t.add(self.root, arcname='password-store')
+            os.chmod(destino, 0o600)
+            with tarfile.open(destino, 'r:gz') as t:
+                n = sum(1 for m in t.getmembers() if m.isfile() and m.name.endswith('.gpg'))
+        except Exception as e:
+            return False, f'No se pudo crear la copia: {e}'
+        if n != self.contar():
+            return False, f'La copia se creó pero no coincide (tiene {n} entradas y el almacén {self.contar()}). Probá de nuevo.'
+        return True, f'Copia lista: {n} entradas en {destino}'
+
+    @staticmethod
+    def revisar_copia(origen):
+        """Valida el archivo SIN extraerlo. Devuelve (ok, mensaje, carpeta_superior, cantidad_de_entradas)."""
+        try:
+            with tarfile.open(origen, 'r:*') as t:
+                miembros = t.getmembers()
+        except Exception as e:
+            return False, f'No puedo leer ese archivo como copia: {e}', None, 0
+        if not miembros:
+            return False, 'El archivo está vacío.', None, 0
+        tops = set()
+        n = 0; gpgid = False
+        for m in miembros:
+            partes = Path(m.name).parts
+            if m.name.startswith('/') or '..' in partes or not partes:
+                return False, 'El archivo tiene rutas peligrosas; no lo restauro.', None, 0
+            if not (m.isfile() or m.isdir()):
+                return False, 'El archivo tiene elementos raros (enlaces o dispositivos); no lo restauro.', None, 0
+            tops.add(partes[0])
+            if m.isfile() and m.name.endswith('.gpg'): n += 1
+            if m.isfile() and partes[-1] == '.gpg-id': gpgid = True
+        if len(tops) != 1:
+            return False, 'No parece una copia de Claves (debe tener una sola carpeta principal).', None, 0
+        if n == 0 or not gpgid:
+            return False, 'No parece un almacén de pass (no tiene entradas .gpg o falta .gpg-id).', None, 0
+        return True, '', tops.pop(), n
+
+    def restaurar(self, origen):
+        """Reemplaza el almacén por el de la copia. El actual NO se borra: queda al lado con la fecha."""
+        ok, msg, top, n = self.revisar_copia(origen)
+        if not ok:
+            return False, msg
+        padre = self.root.parent
+        tmp = Path(tempfile.mkdtemp(prefix='.claves_restaurando_', dir=padre))
+        try:
+            with tarfile.open(origen, 'r:*') as t:
+                t.extractall(tmp)
+            nuevo = tmp / top
+            if not nuevo.is_dir():
+                return False, 'La copia no se pudo extraer bien.'
+            previo = None
+            if self.root.exists():
+                previo = padre / f'{self.root.name}.antes_de_restaurar_{time.strftime("%Y%m%d_%H%M%S")}'
+                self.root.rename(previo)
+            try:
+                nuevo.rename(self.root)
+            except Exception as e:
+                if previo: previo.rename(self.root)
+                return False, f'No se pudo poner la copia en su lugar (se dejó todo como estaba): {e}'
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+        extra = f'\nLo que había antes quedó guardado en:\n{previo}' if previo else ''
+        return True, f'Restaurado: {self.contar()} entradas.{extra}'
+
+    def versiones(self):
+        def v(cmd):
+            try: return subprocess.run(cmd, capture_output=True, text=True, timeout=10).stdout.strip().splitlines()[0]
+            except Exception: return 'no encontrado'
+        rc, out, _ = self.pass_(['version'])
+        pv = next((l.replace('=', '').strip() for l in out.splitlines() if 'v1' in l or 'v2' in l), 'pass') if rc == 0 else 'no encontrado'
+        return {'pass': pv, 'gpg': v(['gpg', '--version']), 'git': v(['git', '--version'])}
+
+
+GEN_ORIGINAL = {'longitud': 20, 'may': True, 'min': True, 'num': True, 'esp': True,
+                'min_may': 1, 'min_min': 1, 'min_num': 1, 'min_esp': 2,
+                'especiales': '-_.,:;!?+=@#%$&*', 'sin_ambiguos': False}
+AMBIGUOS = set('O0oIl1|`\'"')
+
+def leer_generador():
+    import json
+    try:
+        d = json.loads((dir_config() / 'generador.json').read_text(encoding='utf8'))
+        return {**GEN_ORIGINAL, **{k: d[k] for k in d if k in GEN_ORIGINAL}}
+    except (OSError, ValueError):
+        return dict(GEN_ORIGINAL)
+
+def guardar_generador(cfg):
+    import json
+    d = dir_config(); d.mkdir(parents=True, exist_ok=True)
+    (d / 'generador.json').write_text(json.dumps({k: cfg[k] for k in GEN_ORIGINAL}, ensure_ascii=False, indent=1), encoding='utf8')
+
+def _clases(cfg):
+    clases = []
+    if cfg['may']: clases.append((string.ascii_uppercase, int(cfg['min_may'])))
+    if cfg['min']: clases.append((string.ascii_lowercase, int(cfg['min_min'])))
+    if cfg['num']: clases.append((string.digits, int(cfg['min_num'])))
+    if cfg['esp']: clases.append((''.join(dict.fromkeys(cfg['especiales'])), int(cfg['min_esp'])))
+    return [(''.join(c for c in alf if not (cfg['sin_ambiguos'] and c in AMBIGUOS)), m) for alf, m in clases]
+
+def fortaleza_bits(cfg):
+    """Entropía aproximada (bits) de una clave generada con cfg: longitud × log2(caracteres posibles)."""
+    import math
+    cfg = {**GEN_ORIGINAL, **(cfg or {})}
+    pool = len(set(''.join(alf for alf, _ in _clases(cfg))))
+    return int(cfg['longitud']) * math.log2(pool) if pool > 1 else 0.0
+
+def etiqueta_fortaleza(bits):
+    for tope, txt in ((40, 'muy débil'), (60, 'débil'), (80, 'aceptable'), (100, 'fuerte')):
+        if bits < tope: return txt
+    return 'muy fuerte'
+
+INTENTOS_POR_SEGUNDO = 1e10   # atacante con varias placas de video contra un hash rápido: caso exigente a propósito
+
+def tiempo_estimado(bits, por_segundo=INTENTOS_POR_SEGUNDO):
+    """Texto con el tiempo MEDIO (la mitad del espacio) para encontrar la clave probando todas las combinaciones."""
+    if bits <= 0: return 'al instante'
+    seg = 2.0 ** (bits - 1) / por_segundo
+    if seg < 1: return 'menos de un segundo'
+    for lim, un, pl in ((60, 'segundo', 'segundos'), (3600, 'minuto', 'minutos'), (86400, 'hora', 'horas'), (86400 * 30, 'día', 'días'), (86400 * 365, 'mes', 'meses')):
+        if seg < lim:
+            div = {'segundo': 1, 'minuto': 60, 'hora': 3600, 'día': 86400, 'mes': 86400 * 30}[un]
+            n = max(1, round(seg / div)); return f'{n} {un if n == 1 else pl}'
+    anios = seg / (86400 * 365)
+    if anios < 1000: return f'{round(anios):,} años'.replace(',', '.')
+    if anios < 1e6: return f'{round(anios / 1000):,} mil años'.replace(',', '.')
+    if anios < 1e9: return f'{round(anios / 1e6):,} millones de años'.replace(',', '.')
+    if anios < 1e12: return f'{round(anios / 1e9):,} mil millones de años'.replace(',', '.')
+    return 'muchísimo más que la edad del universo (13.800 millones de años)'
+
+def generar_clave(cfg=None):
+    """Genera una clave según cfg (ver GEN_ORIGINAL). Cada clase activada aporta al menos su mínimo; el resto sale de todas las activadas.
+    Lanza ValueError si la configuración es imposible."""
+    cfg = {**GEN_ORIGINAL, **(cfg or {})}
+    n = int(cfg['longitud'])
+    clases = _clases(cfg)
+    if not clases or any(not alf for alf, _ in clases):
+        raise ValueError('Elegí al menos un tipo de caracteres (y que cada tipo tenga caracteres disponibles).')
+    if not 4 <= n <= 256: raise ValueError('La longitud tiene que estar entre 4 y 256.')
+    if sum(m for _, m in clases) > n: raise ValueError('La suma de mínimos es mayor que la longitud.')
+    rnd = secrets.SystemRandom()
+    todos = ''.join(alf for alf, _ in clases)
+    res = [secrets.choice(alf) for alf, m in clases for _ in range(m)]
+    res += [secrets.choice(todos) for _ in range(n - len(res))]
+    rnd.shuffle(res)
+    return ''.join(res)
+
+
+# ───────────────────────── ventana (GTK3) ─────────────────────────
+def main():
+    import gi
+    gi.require_version('Gtk', '3.0')
+    from gi.repository import Gtk, GLib, Gdk, GdkPixbuf, Pango
+
+    root = os.environ.get('PASSWORD_STORE_DIR') or '~/.password-store'
+    if '--store' in sys.argv:
+        root = sys.argv[sys.argv.index('--store') + 1]
+    store = Store(root)
+    if not store.root.is_dir():
+        d = Gtk.MessageDialog(text=f'No existe el almacén: {store.root}', message_type=Gtk.MessageType.ERROR, buttons=Gtk.ButtonsType.CLOSE)
+        d.run(); return 1
+
+    tema = Gtk.IconTheme.get_default()
+    def icono(*nombres):
+        for n in nombres:
+            if tema.has_icon(n): return n
+        return 'image-missing'
+
+    def boton(ic, texto, fn, tip=None):
+        b = Gtk.Button(always_show_image=True)
+        caja = Gtk.Box(spacing=6)
+        caja.pack_start(Gtk.Image.new_from_icon_name(ic, Gtk.IconSize.BUTTON), False, False, 0)
+        caja.pack_start(Gtk.Label(label=texto), False, False, 0)
+        b.add(caja); b.set_tooltip_text(tip or texto); b.connect('clicked', fn)
+        return b
+
+    def en_hilo(trabajo, listo):
+        def corre():
+            try:
+                r = trabajo()
+            except Exception as e:  # nunca dejar la ventana colgada
+                r = e
+            GLib.idle_add(lambda: (listo(r), False)[1])
+        threading.Thread(target=corre, daemon=True).start()
+
+    IC = {'carpeta': icono('folder', 'inode-directory'), 'clave': icono('dialog-password', 'emblem-readonly', 'text-x-generic')}
+
+    class Ventana(Gtk.Window):
+        def __init__(self):
+            super().__init__(title='Claves')
+            self.set_default_size(1040, 640)
+            try: self.set_icon_from_file(str(AQUI / 'claves.png'))
+            except Exception: pass
+            self.sel = None            # ruta de la entrada abierta (o None)
+            self.modo = 'nada'         # nada | cerrada | viendo | editando
+            self.mtime = None
+            self.clip_valor = None
+            self.debounce = None
+            self.connect('destroy', Gtk.main_quit)
+            self.connect('notify::is-active', lambda *_: self.recargar() if self.is_active() else None)
+
+            # barra superior con los botones generales
+            hb = Gtk.HeaderBar(show_close_button=True, title='Claves', subtitle=str(store.root)); self.set_titlebar(hb)
+            hb.pack_start(boton(icono('list-add', 'document-new'), 'Nueva', self.nueva, 'Crear una entrada nueva'))
+            hb.pack_start(boton(icono('view-refresh'), 'Recargar', lambda *_: self.recargar(True), 'Volver a leer el disco'))
+            self.b_sync = boton(icono('emblem-synchronizing', 'network-transmit-receive', 'view-refresh'), 'Sincronizar', self.sincronizar, 'Traer y subir cambios (git)')
+            self.b_sync.set_sensitive(store.hay_remoto()); hb.pack_start(self.b_sync)
+            hb.pack_end(boton(icono('help-about'), 'Acerca de', self.acerca_de))
+            hb.pack_end(boton(icono('document-properties', 'preferences-other'), 'Formato', self.editar_formato, 'Plantilla sugerida para las entradas nuevas'))
+            hb.pack_end(boton(icono('document-open', 'folder-open'), 'Restaurar', self.restaurar, 'Restaurar el almacén desde una copia de seguridad'))
+            hb.pack_end(boton(icono('document-save-as', 'drive-harddisk', 'document-save'), 'Copia de seguridad', self.copia, 'Guardar una copia comprimida del almacén'))
+
+            caja = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL); self.add(caja)
+            izq = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6); izq.set_size_request(330, -1)
+            izq.set_margin_start(8); izq.set_margin_top(8); izq.set_margin_bottom(8); izq.set_margin_end(4)
+            caja.pack_start(izq, False, False, 0)
+            self.busca = Gtk.SearchEntry(placeholder_text='Buscar…'); self.busca.connect('search-changed', lambda *_: self.recargar())
+            izq.pack_start(self.busca, False, False, 0)
+            self.ts = Gtk.TreeStore(str, str, str, bool)   # icono, nombre mostrado, ruta, es_carpeta
+            self.tv = Gtk.TreeView(model=self.ts, headers_visible=False)
+            col = Gtk.TreeViewColumn('')
+            ri = Gtk.CellRendererPixbuf(); rt = Gtk.CellRendererText()
+            col.pack_start(ri, False); col.pack_start(rt, True); col.add_attribute(ri, 'icon-name', 0); col.add_attribute(rt, 'text', 1)
+            self.tv.append_column(col)
+            self.tv.get_selection().connect('changed', self.al_elegir)
+            sc = Gtk.ScrolledWindow(); sc.add(self.tv); izq.pack_start(sc, True, True, 0)
+            self.contador = Gtk.Label(xalign=0); izq.pack_start(self.contador, False, False, 0)
+
+            der = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+            der.set_margin_start(4); der.set_margin_top(8); der.set_margin_bottom(8); der.set_margin_end(8)
+            caja.pack_start(der, True, True, 0)
+            fila_t = Gtk.Box(spacing=8); der.pack_start(fila_t, False, False, 0)
+            self.img_t = Gtk.Image(); fila_t.pack_start(self.img_t, False, False, 0)
+            self.titulo = Gtk.Label(xalign=0); self.titulo.set_line_wrap(True); fila_t.pack_start(self.titulo, True, True, 0)
+            self.aviso = Gtk.Label(xalign=0); self.aviso.set_line_wrap(True)
+            der.pack_start(self.aviso, False, False, 0)
+            self.txt = Gtk.TextView(monospace=True, wrap_mode=Gtk.WrapMode.WORD_CHAR, editable=False)
+            sc2 = Gtk.ScrolledWindow(); sc2.add(self.txt); der.pack_start(sc2, True, True, 0)
+            bot = Gtk.Box(spacing=6); der.pack_start(bot, False, False, 0)
+            self.botones = {}
+            for k, ic, t, fn in (('copiar', icono('edit-copy'), 'Copiar clave', self.copiar),
+                                 ('mostrar', icono('view-reveal-symbolic', 'dialog-password', 'document-properties'), 'Mostrar', self.mostrar),
+                                 ('editar', icono('document-edit', 'accessories-text-editor'), 'Editar', self.editar),
+                                 ('generar', icono('dialog-password'), 'Generar clave', self.generar_en_edicion),
+                                 ('guardar', icono('document-save'), 'Guardar', self.guardar),
+                                 ('cancelar', icono('edit-undo', 'window-close'), 'Cancelar', self.cancelar),
+                                 ('mover', icono('go-jump', 'folder-move', 'edit-cut'), 'Mover / renombrar', self.mover),
+                                 ('borrar', icono('edit-delete'), 'Borrar', self.borrar)):
+                b = boton(ic, t, fn); bot.pack_start(b, False, False, 0); self.botones[k] = b
+            self.show_all(); self.estado(); self.recargar()
+
+        # --- utilidades de pantalla ---
+        def msg(self, texto, tipo=Gtk.MessageType.INFO):
+            d = Gtk.MessageDialog(transient_for=self, text=texto, message_type=tipo, buttons=Gtk.ButtonsType.CLOSE); d.run(); d.destroy()
+
+        def pregunta(self, texto):
+            foco = self.get_focus()
+            d = Gtk.MessageDialog(transient_for=self, modal=True, text=texto, message_type=Gtk.MessageType.QUESTION, buttons=Gtk.ButtonsType.YES_NO)
+            r = d.run(); d.destroy()
+            if foco is not None: foco.grab_focus()   # que el foco vuelva a donde estaba, no a cualquier lado
+            return r == Gtk.ResponseType.YES
+
+        def pedir_texto(self, titulo, etiqueta, valor=''):
+            d = Gtk.Dialog(title=titulo, transient_for=self); d.add_buttons('Cancelar', Gtk.ResponseType.CANCEL, 'Aceptar', Gtk.ResponseType.OK)
+            e = Gtk.Entry(text=valor, activates_default=True); e.set_size_request(460, -1)
+            a = d.get_content_area(); a.set_spacing(6); a.set_border_width(10); a.add(Gtk.Label(label=etiqueta, xalign=0)); a.add(e)
+            d.set_default_response(Gtk.ResponseType.OK); d.show_all(); r = d.run(); v = e.get_text().strip().strip('/'); d.destroy()
+            return v if r == Gtk.ResponseType.OK and v else None
+
+        def estado(self, aviso=''):
+            self.aviso.set_markup(f'<span foreground="#a33">{GLib.markup_escape_text(aviso)}</span>' if aviso else '')
+            m, hay = self.modo, self.sel is not None
+            carpeta = hay and store.es_carpeta(self.sel)
+            vis = {'copiar': m in ('cerrada', 'viendo') and not carpeta, 'mostrar': m == 'cerrada', 'editar': m == 'viendo',
+                   'generar': m == 'editando', 'guardar': m == 'editando', 'cancelar': m == 'editando', 'mover': hay and m != 'editando', 'borrar': hay and m != 'editando'}
+            for k, b in self.botones.items():
+                b.set_visible(vis[k])
+            self.img_t.set_from_icon_name(IC['carpeta'] if carpeta else IC['clave'], Gtk.IconSize.LARGE_TOOLBAR); self.img_t.set_visible(hay)
+            self.titulo.set_markup(f'<b>{GLib.markup_escape_text(self.sel)}</b>' + ('   (carpeta)' if carpeta else '') if hay else 'Elegí una entrada de la lista.')
+
+        # --- árbol (siempre desde el disco) ---
+        def recargar(self, forzar=False):
+            filtro = self.busca.get_text().strip().lower()
+            lista = store.arbol()
+            firma = (filtro, tuple(lista))
+            if not forzar and firma == getattr(self, '_firma', None):
+                # nada cambió en el disco: no se reconstruye el árbol (evita rebotes al volver de la ventana de la frase)
+                return
+            self._firma = firma
+            abiertas = set()
+            self.tv.map_expanded_rows(lambda tv, path: abiertas.add(self.ts[path][2]))
+            sel = self.tv.get_selection(); sel.handler_block_by_func(self.al_elegir)   # reconstruir no es «elegir»: no debe disparar lecturas
+            try:
+                self._reconstruir(filtro, lista, abiertas)
+            finally:
+                sel.handler_unblock_by_func(self.al_elegir)
+
+        def _reconstruir(self, filtro, lista, abiertas):
+            self.ts.clear()
+            nodos = {}
+            for ruta, carpeta in lista:
+                if filtro and (carpeta or filtro not in ruta.lower()):
+                    continue
+                padre = nodos.get(ruta.rsplit('/', 1)[0]) if '/' in ruta and not filtro else None
+                nombre = ruta if filtro else ruta.rsplit('/', 1)[-1]
+                it = self.ts.append(padre, [IC['carpeta'] if carpeta else IC['clave'], nombre, ruta, carpeta])
+                if carpeta: nodos[ruta] = it
+            if not filtro:
+                self.ts.foreach(lambda m, p, i: (self.tv.expand_row(p, False) if m[i][2] in abiertas else None, False)[1])
+            else:
+                self.tv.expand_all()
+            self.contador.set_text(f'{store.contar()} entradas')
+            # ¿la entrada abierta sigue existiendo?
+            if self.sel and not (store.existe(self.sel) or store.es_carpeta(self.sel)):
+                if self.modo == 'editando':
+                    self.estado('Ojo: esta entrada ya no existe en el disco (se movió o se borró). Podés copiar tu texto; no se va a poder guardar acá.')
+                else:
+                    self.sel = None; self.modo = 'nada'; self.txt.get_buffer().set_text(''); self.txt.set_editable(False)
+                    self.estado('La entrada que estabas mirando ya no está (se movió o se borró).')
+            if self.sel:
+                self.re_seleccionar(self.sel)
+
+        def re_seleccionar(self, ruta):
+            sel = self.tv.get_selection(); sel.handler_block_by_func(self.al_elegir)
+            self.ts.foreach(lambda m, p, i: (self.tv.get_selection().select_path(p) or self.tv.scroll_to_cell(p), True)[1] if m[i][2] == ruta else False)
+            sel.handler_unblock_by_func(self.al_elegir)
+
+        def al_elegir(self, sel):
+            m, it = sel.get_selected()
+            if it is None: return
+            if self.modo == 'editando' and not self.pregunta('Estás editando. ¿Descartar los cambios?'):
+                self.re_seleccionar(self.sel); return
+            ruta = m[it][2]; self.sel = ruta; self.modo = 'nada' if m[it][3] else 'cerrada'
+            self.mtime = None; self.txt.set_editable(False)
+            self.txt.get_buffer().set_text('' if m[it][3] else 'Leyendo…')
+            self.estado()
+            if self.debounce: GLib.source_remove(self.debounce); self.debounce = None
+            if not m[it][3]:   # con un clic en la entrada ya se muestra (esperando un instante por si se recorre con las flechas)
+                def auto():
+                    self.debounce = None
+                    if self.sel == ruta and self.modo == 'cerrada': self.mostrar()
+                    return False
+                self.debounce = GLib.timeout_add(250, auto)
+
+        # --- acciones sobre una entrada ---
+        def leer(self, alfinal):
+            ruta = self.sel
+            self.estado('Leyendo… (si hace falta, aparece la ventana de la frase de GPG)')
+            def listo(r):
+                if ruta != self.sel: return
+                if isinstance(r, Exception): self.estado(str(r)); return
+                mt, rc, out, err = r
+                if rc != 0:
+                    self.estado(err or 'No se pudo leer.')
+                    self.txt.get_buffer().set_text('No se pudo leer. Tocá «Mostrar» para reintentar.'); return
+                self.mtime = mt; self.estado(); alfinal(out)
+            en_hilo(lambda: (store.mtime(ruta),) + store.mostrar(ruta), listo)
+
+        def mostrar(self, *_):
+            def f(out):
+                self.txt.get_buffer().set_text(out); self.modo = 'viendo'; self.estado()
+            self.leer(f)
+
+        def editar(self, *_):
+            self.modo = 'editando'; self.txt.set_editable(True); self.estado(); self.txt.grab_focus()
+
+        def generar_en_edicion(self, *_):
+            k = self.configurar_generador()
+            if not k: return
+            b = self.txt.get_buffer()
+            b.delete(b.get_start_iter(), b.get_iter_at_line(1) if b.get_line_count() > 1 else b.get_end_iter()); b.insert(b.get_start_iter(), k + '\n')
+            b.place_cursor(b.get_start_iter()); self.txt.grab_focus()
+
+        def insertar_formato(self, *_):
+            # sin preguntar: se agrega en el cursor (o al final si el texto estaba vacío) y se deja el cursor ahí, con foco en el texto
+            b = self.txt.get_buffer(); plantilla = leer_plantilla()
+            actual = b.get_text(b.get_start_iter(), b.get_end_iter(), True)
+            if not actual.strip():
+                b.set_text(plantilla); ini = b.get_start_iter()
+            else:
+                b.place_cursor(b.get_end_iter()); fin = b.get_end_iter()
+                b.insert(fin, ('' if actual.endswith('\n') else '\n') + plantilla)
+                ini = b.get_iter_at_offset(len(actual) + (0 if actual.endswith('\n') else 1))
+            b.place_cursor(ini)
+            self.txt.grab_focus()
+            GLib.idle_add(lambda: (self.txt.scroll_to_iter(b.get_iter_at_mark(b.get_insert()), 0.1, True, 0, 0.1), False)[1])
+
+        def cancelar(self, *_):
+            self.modo = 'cerrada'; self.txt.set_editable(False)
+            self.txt.get_buffer().set_text('El contenido está oculto. Tocá «Mostrar» (o «Copiar clave»).'); self.estado()
+
+        def guardar(self, *_):
+            b = self.txt.get_buffer(); texto = b.get_text(b.get_start_iter(), b.get_end_iter(), True)
+            ruta, mt = self.sel, self.mtime
+            self.estado('Guardando y verificando…')
+            def listo(r):
+                if isinstance(r, Exception): self.estado(str(r)); return
+                ok, err = r
+                if not ok and err.startswith(SIN_VERIFICAR):   # guardado, pero sin releer: se sale de edición y se avisa
+                    err = err[len(SIN_VERIFICAR):]
+                    self.mtime = store.mtime(ruta); self.modo = 'viendo'; self.txt.set_editable(False); self.estado(); self.recargar()
+                    self.msg(err, Gtk.MessageType.WARNING); return
+                if not ok: self.estado(err); self.msg(err, Gtk.MessageType.ERROR); return
+                self.mtime = store.mtime(ruta); self.modo = 'viendo'; self.txt.set_editable(False); self.estado(); self.recargar()
+                self.aviso.set_markup('<span foreground="#273">✔ Guardado y verificado.</span>')
+            en_hilo(lambda: store.guardar(ruta, texto, mt), listo)
+
+        def copiar(self, *_):
+            def f(out):
+                clave = out.split('\n', 1)[0]
+                cb = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD); cb.set_text(clave, -1); self.clip_valor = clave
+                if self.modo == 'cerrada': self.txt.get_buffer().set_text(out); self.modo = 'viendo'; self.estado()
+                self.aviso.set_markup(f'<span foreground="#273">✔ Copiada. Se borra del portapapeles en {CLIP_SEGUNDOS} s.</span>')
+                def limpiar():
+                    cb.request_text(lambda c, t: c.clear() if t == self.clip_valor else None); self.clip_valor = None; return False
+                GLib.timeout_add_seconds(CLIP_SEGUNDOS, limpiar)
+            self.leer(f)
+
+        def mover(self, *_):
+            origen = self.sel
+            es_carp = store.es_carpeta(origen)
+            actual = origen.rsplit('/', 1)[0] if '/' in origen else ''
+            d = Gtk.Dialog(title='Mover / renombrar', transient_for=self, modal=True)
+            d.set_resizable(False); d.set_size_request(560, 560)
+            d.add_buttons('Cancelar', Gtk.ResponseType.CANCEL, 'Mover', Gtk.ResponseType.OK)
+            a = d.get_content_area(); a.set_spacing(6); a.set_border_width(12)
+            tit = Gtk.Label(xalign=0); tit.set_line_wrap(True); tit.set_max_width_chars(60)
+            tit.set_markup('Mover %s <b>%s</b>' % ('la carpeta' if es_carp else 'la entrada', GLib.markup_escape_text(origen))); a.add(tit)
+            a.add(Gtk.Label(label='Nombre (podés cambiarlo para renombrar)', xalign=0))
+            e = Gtk.Entry(text=origen.rsplit('/', 1)[-1], activates_default=True); a.add(e)
+            a.add(Gtk.Label(label='Carpeta de destino (elegila de la lista)', xalign=0))
+            ts = Gtk.TreeStore(str, str, str)   # icono, nombre, ruta
+            tv = Gtk.TreeView(model=ts, headers_visible=False)
+            col = Gtk.TreeViewColumn(); ci = Gtk.CellRendererPixbuf(); ct = Gtk.CellRendererText()
+            col.pack_start(ci, False); col.pack_start(ct, True); col.add_attribute(ci, 'icon-name', 0); col.add_attribute(ct, 'text', 1); tv.append_column(col)
+            sc = Gtk.ScrolledWindow(); sc.set_shadow_type(Gtk.ShadowType.IN); sc.set_min_content_height(250); sc.add(tv); a.pack_start(sc, True, True, 0)
+            donde = Gtk.Label(xalign=0); donde.set_line_wrap(True); donde.set_max_width_chars(60); donde.set_size_request(-1, 40); donde.set_yalign(0); a.add(donde)
+            def carpeta_elegida():
+                m, it = tv.get_selection().get_selected()
+                return m[it][2] if it else ''
+            def actualizar(*_):
+                n = e.get_text().strip().strip('/'); c = carpeta_elegida()
+                donde.set_markup('Quedará en: <b>%s</b>' % GLib.markup_escape_text(((c + '/') if c else '') + (n or '…')))
+            def llenar(elegir):
+                ts.clear(); filas = {'': ts.append(None, [IC['carpeta'], '(raíz del almacén, sin carpeta)', ''])}
+                for ruta, carpeta in store.arbol():
+                    if not carpeta: continue
+                    if es_carp and (ruta == origen or ruta.startswith(origen + '/')): continue   # no se puede mover una carpeta adentro de sí misma
+                    padre = filas.get(ruta.rsplit('/', 1)[0] if '/' in ruta else '')
+                    filas[ruta] = ts.append(padre, [IC['carpeta'], ruta.rsplit('/', 1)[-1], ruta])
+                tv.expand_all()
+                it = filas.get(elegir, filas[''])
+                tv.get_selection().select_iter(it); tv.scroll_to_cell(ts.get_path(it))
+            def crear(*_):
+                base = carpeta_elegida()
+                n = self.pedir_texto('Crear carpeta', 'Nombre de la carpeta nueva' + (f' (dentro de «{base}»)' if base else ' (en la raíz)') + ':')
+                if not n: return
+                ruta = (base + '/' if base else '') + n
+                ok, err = store.crear_carpeta(ruta)
+                if not ok: self.msg(err, Gtk.MessageType.WARNING); return
+                llenar(ruta)
+            tv.get_selection().connect('changed', actualizar); e.connect('changed', actualizar)
+            a.add(boton(icono('folder-new', 'list-add'), 'Crear carpeta…', crear, 'Crea una carpeta nueva dentro de la carpeta elegida'))
+            llenar(actual); actualizar()
+            d.set_default_response(Gtk.ResponseType.OK); d.show_all(); e.grab_focus()
+            while True:
+                r = d.run()
+                if r != Gtk.ResponseType.OK: d.destroy(); return
+                n = e.get_text().strip().strip('/'); c = carpeta_elegida()
+                if not n or '/' in n or n.startswith('.'):
+                    self.msg('Poné un nombre válido (sin «/»: la carpeta se elige en la lista).', Gtk.MessageType.WARNING); continue
+                nuevo = (c + '/' if c else '') + n
+                if nuevo == origen: d.destroy(); return
+                if store.existe(nuevo) or store.es_carpeta(nuevo):
+                    self.msg('Ya hay algo con ese nombre en esa carpeta.', Gtk.MessageType.WARNING); continue
+                break
+            d.destroy(); self.estado('Moviendo…')
+            def listo(r):
+                if isinstance(r, Exception): self.estado(str(r)); return
+                ok, err = r
+                if not ok: self.estado(err); self.msg(err, Gtk.MessageType.ERROR); return
+                self.sel = nuevo; self.modo = 'nada' if store.es_carpeta(nuevo) else 'cerrada'
+                self.txt.get_buffer().set_text(''); self.estado(); self.recargar()
+            en_hilo(lambda: store.mover(origen, nuevo), listo)
+
+        def borrar(self, *_):
+            ruta = self.sel
+            n = store.contar(ruta) if store.es_carpeta(ruta) else 1
+            if not self.pregunta(f'¿Borrar «{ruta}»' + (f' con sus {n} entradas' if store.es_carpeta(ruta) else '') + '? Se puede recuperar solo desde el historial de git o desde una copia de seguridad.'): return
+            self.estado('Borrando…')
+            def listo(r):
+                if isinstance(r, Exception): self.estado(str(r)); return
+                ok, err = r
+                if not ok: self.estado(err); self.msg(err, Gtk.MessageType.ERROR); return
+                self.sel = None; self.modo = 'nada'; self.txt.get_buffer().set_text(''); self.estado(); self.recargar()
+            en_hilo(lambda: store.borrar(ruta), listo)
+
+        # --- nueva entrada, formato y sincronizar ---
+        def configurar_generador(self, padre=None):
+            """Diálogo del generador. Devuelve una clave nueva o None si se cancela."""
+            cfg = leer_generador()
+            d = Gtk.Dialog(title='Generador de claves', transient_for=padre or self, modal=True)
+            d.set_resizable(False); d.set_size_request(560, 500)   # tamaño fijo: no cambia con el texto de la fortaleza
+            d.add_buttons('Cancelar', Gtk.ResponseType.CANCEL, 'Valores originales', Gtk.ResponseType.REJECT, 'Generar', Gtk.ResponseType.OK)
+            a = d.get_content_area(); a.set_spacing(8); a.set_border_width(12)
+            g = Gtk.Grid(column_spacing=12, row_spacing=6); a.add(g)
+            lon = Gtk.SpinButton.new_with_range(4, 256, 1); lon.set_value(cfg['longitud'])
+            g.attach(Gtk.Label(label='Longitud total', xalign=0), 0, 0, 1, 1); g.attach(lon, 2, 0, 1, 1)
+            filas = {}
+            for i, (k, tit, mk) in enumerate([('may', 'Mayúsculas (A-Z)', 'min_may'), ('min', 'Minúsculas (a-z)', 'min_min'),
+                                              ('num', 'Números (0-9)', 'min_num'), ('esp', 'Caracteres especiales', 'min_esp')], 1):
+                c = Gtk.CheckButton(label=tit); c.set_active(cfg[k])
+                sp = Gtk.SpinButton.new_with_range(0, 64, 1); sp.set_value(cfg[mk])
+                g.attach(c, 0, i, 1, 1); g.attach(Gtk.Label(label='mínimo de', xalign=1), 1, i, 1, 1); g.attach(sp, 2, i, 1, 1)
+                c.connect('toggled', lambda c, sp=sp: sp.set_sensitive(c.get_active())); sp.set_sensitive(c.get_active())
+                filas[k] = (c, sp, mk)
+            esp = Gtk.Entry(text=cfg['especiales']); esp.set_width_chars(24)
+            g.attach(Gtk.Label(label='Especiales permitidos', xalign=0), 0, 5, 2, 1); g.attach(esp, 2, 5, 1, 1)
+            amb = Gtk.CheckButton(label='Evitar caracteres que se confunden (O 0 o I l 1 | comillas)'); amb.set_active(cfg['sin_ambiguos'])
+            g.attach(amb, 0, 6, 3, 1)
+            prev = Gtk.Entry(editable=False, xalign=0); prev.set_property('placeholder-text', 'Vista previa'); prev.modify_font(Pango.FontDescription('monospace'))
+            otra = boton(icono('view-refresh'), 'Otra', lambda *_: ver(), 'Generar otra clave con los mismos parámetros')
+            g.attach(prev, 0, 7, 2, 1); g.attach(otra, 2, 7, 1, 1)
+            barra = Gtk.LevelBar(min_value=0, max_value=128, mode=Gtk.LevelBarMode.CONTINUOUS)
+            for nom, val in (('f-muy-debil', 40), ('f-debil', 60), ('f-media', 80), ('f-fuerte', 100), ('f-muy-fuerte', 128)): barra.add_offset_value(nom, val)
+            css = Gtk.CssProvider(); css.load_from_data(b'levelbar block.filled.f-muy-debil{background:#c0392b} levelbar block.filled.f-debil{background:#e67e22} levelbar block.filled.f-media{background:#d4ac0d} levelbar block.filled.f-fuerte{background:#27ae60} levelbar block.filled.f-muy-fuerte{background:#1e8449} levelbar block{min-height:12px}')
+            barra.get_style_context().add_provider(css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+            nivel = Gtk.Label(xalign=0, yalign=0); nivel.set_line_wrap(True); nivel.set_max_width_chars(60); nivel.set_size_request(-1, 56)
+            g.attach(Gtk.Label(label='Fortaleza', xalign=0), 0, 8, 1, 1); g.attach(barra, 1, 8, 2, 1); g.attach(nivel, 0, 9, 3, 1)
+            msg = Gtk.Label(xalign=0, yalign=0); msg.set_line_wrap(True); msg.set_max_width_chars(60); msg.set_size_request(-1, 40); a.add(msg)
+            def leer():
+                c = {'longitud': int(lon.get_value()), 'especiales': esp.get_text(), 'sin_ambiguos': amb.get_active()}
+                for k, (cb, sp, mk) in filas.items(): sp.update(); c[k] = cb.get_active(); c[mk] = int(sp.get_value())
+                lon.update(); c['longitud'] = int(lon.get_value())
+                return c
+            def ver(*_):
+                try:
+                    c = leer(); prev.set_text(generar_clave(c)); msg.set_text('')
+                    bits = fortaleza_bits(c); barra.set_value(min(bits, 128)); nivel.set_markup('<b>%s</b> · unos %d bits de entropía\nFuerza bruta, tiempo medio: <b>%s</b>  <small>(a 10.000 millones de intentos por segundo)</small>' % (etiqueta_fortaleza(bits), bits, GLib.markup_escape_text(tiempo_estimado(bits))))
+                except ValueError as ex: prev.set_text(''); barra.set_value(0); nivel.set_text(''); msg.set_markup(f'<span foreground="#a33">{GLib.markup_escape_text(str(ex))}</span>')
+            for w in [lon, esp, amb] + [x for c, sp, _ in filas.values() for x in (c, sp)]:
+                w.connect('toggled' if isinstance(w, Gtk.CheckButton) else 'changed', ver)   # 'changed' también se dispara al ir tecleando en los números
+            ver(); d.show_all()
+            res = None
+            while True:
+                r = d.run()
+                if r == Gtk.ResponseType.REJECT:
+                    lon.set_value(GEN_ORIGINAL['longitud']); esp.set_text(GEN_ORIGINAL['especiales']); amb.set_active(GEN_ORIGINAL['sin_ambiguos'])
+                    for k, (cb, sp, mk) in filas.items(): cb.set_active(GEN_ORIGINAL[k]); sp.set_value(GEN_ORIGINAL[mk])
+                    ver(); continue
+                if r == Gtk.ResponseType.OK:
+                    try: res = prev.get_text() or generar_clave(leer()); guardar_generador(leer())
+                    except ValueError as ex: self.msg(str(ex), Gtk.MessageType.WARNING); continue
+                    except OSError: pass
+                break
+            d.destroy(); return res
+
+        def nueva(self, *_):
+            elegida = self.sel   # lo que está seleccionado ahora: se vuelve a seleccionar pase lo que pase
+            base = ''
+            if elegida: base = (elegida if store.es_carpeta(elegida) else elegida.rsplit('/', 1)[0] if '/' in elegida else '')
+            plantilla = leer_plantilla()
+            d = Gtk.Dialog(title='Nueva entrada', transient_for=self, modal=True); d.set_default_size(600, 480)
+            d.add_buttons('Cancelar', Gtk.ResponseType.CANCEL, 'Crear', Gtk.ResponseType.OK)
+            a = d.get_content_area(); a.set_spacing(6); a.set_border_width(10)
+            carpetas = [''] + [r for r, c in store.arbol() if c]
+            cb = Gtk.ComboBoxText()
+            for c in carpetas: cb.append_text(c or '(raíz del almacén, sin carpeta)')
+            cb.set_active(carpetas.index(base) if base in carpetas else 0)
+            e = Gtk.Entry(placeholder_text='nombre de la entrada, por ejemplo Galicia (también acepta subcarpetas: Banco/Galicia)', activates_default=True)
+            donde = Gtk.Label(xalign=0); donde.set_line_wrap(True)
+            def actualizar(*_):
+                c = carpetas[cb.get_active()]; n = e.get_text().strip().strip('/')
+                donde.set_markup('Se va a crear en: <b>%s</b>' % GLib.markup_escape_text(((c + '/') if c else '') + (n or '…')))
+            cb.connect('changed', actualizar); e.connect('changed', actualizar); actualizar()
+            a.add(Gtk.Label(label='Carpeta', xalign=0)); a.add(cb)
+            a.add(Gtk.Label(label='Nombre', xalign=0)); a.add(e); a.add(donde)
+            a.add(Gtk.Label(label='Texto (la primera línea es la clave)', xalign=0))
+            tv = Gtk.TextView(monospace=True); tv.get_buffer().set_text(plantilla); sc = Gtk.ScrolledWindow(); sc.set_shadow_type(Gtk.ShadowType.IN); sc.set_min_content_height(200); sc.add(tv); a.pack_start(sc, True, True, 0)
+            def generar(*_):
+                k = self.configurar_generador(d)
+                if k:
+                    b = tv.get_buffer(); b.delete(b.get_start_iter(), b.get_iter_at_line(1) if b.get_line_count() > 1 else b.get_end_iter()); b.insert(b.get_start_iter(), k + '\n')
+            a.add(boton(icono('dialog-password'), 'Generar clave…  (elegís longitud, mayúsculas, números, especiales…)', generar))
+            d.set_default_response(Gtk.ResponseType.OK); d.show_all(); e.grab_focus()
+            primera = plantilla.split('\n', 1)[0]
+            def salir():
+                d.destroy()
+                if elegida: self.re_seleccionar(elegida)
+            while True:
+                r = d.run()
+                if r != Gtk.ResponseType.OK: salir(); return
+                c = carpetas[cb.get_active()]; n = e.get_text().strip().strip('/')
+                ruta = (c + '/' if c else '') + n; b = tv.get_buffer(); texto = b.get_text(b.get_start_iter(), b.get_end_iter(), True)
+                if not n or '..' in n.split('/') or n.startswith('.') or '//' in n:
+                    self.msg('Poné un nombre válido para la entrada.', Gtk.MessageType.WARNING); continue
+                if not texto.strip():
+                    self.msg('El texto está vacío.', Gtk.MessageType.WARNING); continue
+                if not c and not self.pregunta('No hay ninguna carpeta elegida: la entrada se va a crear suelta en la raíz del almacén («%s»).\n¿Crearla ahí?' % ruta):
+                    continue
+                if texto.split('\n', 1)[0].strip() == primera.strip() and not self.pregunta('La primera línea (la clave) sigue igual que en el formato sugerido. ¿Guardar así de todos modos?'):
+                    continue
+                if store.existe(ruta) or store.es_carpeta(ruta):
+                    self.msg('Ya existe algo con ese nombre en esa carpeta.', Gtk.MessageType.WARNING); continue
+                break
+            d.destroy(); self.estado('Guardando…')
+            def listo(r):
+                if isinstance(r, Exception): self.estado(str(r)); return
+                ok, err = r
+                if not ok and err.startswith(SIN_VERIFICAR):   # creada, pero sin poder releerla
+                    self.msg(err[len(SIN_VERIFICAR):], Gtk.MessageType.WARNING); ok = True
+                if not ok:
+                    self.estado(err); self.msg(err, Gtk.MessageType.ERROR)
+                    if elegida: self.re_seleccionar(elegida)
+                    return
+                if self.modo == 'editando' and elegida:   # estabas editando otra entrada: no se te saca de ahí
+                    self.recargar(); self.re_seleccionar(elegida); self.estado()
+                    self.aviso.set_markup('<span foreground="#273">✔ Entrada «%s» creada y verificada. Seguís editando la anterior.</span>' % GLib.markup_escape_text(ruta))
+                    return
+                self.sel = ruta; self.modo = 'cerrada'; self.txt.get_buffer().set_text('Creada y verificada.'); self.estado(); self.recargar(); self.mostrar()
+            en_hilo(lambda: store.guardar(ruta, texto, crear=True), listo)
+
+        def editar_formato(self, *_):
+            d = Gtk.Dialog(title='Formato sugerido para las entradas', transient_for=self); d.set_default_size(580, 380)
+            d.add_buttons('Cancelar', Gtk.ResponseType.CANCEL, 'Volver al original', Gtk.ResponseType.REJECT, 'Guardar', Gtk.ResponseType.OK)
+            a = d.get_content_area(); a.set_spacing(6); a.set_border_width(10)
+            a.add(Gtk.Label(label='Este texto aparece como sugerencia al crear una entrada nueva (y con «Insertar formato» al editar).\nLa primera línea es la clave; el resto es libre. Cada persona tiene el suyo.', xalign=0))
+            tv = Gtk.TextView(monospace=True); tv.get_buffer().set_text(leer_plantilla()); sc = Gtk.ScrolledWindow(); sc.set_shadow_type(Gtk.ShadowType.IN); sc.set_min_content_height(220); sc.add(tv); a.pack_start(sc, True, True, 0)
+            d.show_all()
+            while True:
+                r = d.run(); b = tv.get_buffer()
+                if r == Gtk.ResponseType.REJECT: b.set_text(PLANTILLA_ORIGINAL); continue
+                if r == Gtk.ResponseType.OK:
+                    t = b.get_text(b.get_start_iter(), b.get_end_iter(), True)
+                    if not t.strip(): self.msg('El formato no puede quedar vacío.', Gtk.MessageType.WARNING); continue
+                    try: guardar_plantilla(t); self.aviso.set_markup('<span foreground="#273">✔ Formato guardado.</span>')
+                    except OSError as ex: self.msg(f'No se pudo guardar el formato: {ex}', Gtk.MessageType.ERROR)
+                break
+            d.destroy()
+
+        def sincronizar(self, *_):
+            self.estado('Sincronizando…'); self.b_sync.set_sensitive(False)
+            def listo(r):
+                self.b_sync.set_sensitive(True)
+                if isinstance(r, Exception): self.estado(str(r)); return
+                ok, texto = r; self.recargar(); self.estado()
+                self.msg(texto, Gtk.MessageType.INFO if ok else Gtk.MessageType.ERROR)
+            en_hilo(store.sincronizar, listo)
+
+        # --- copia de seguridad / restaurar / acerca de ---
+        def copia(self, *_):
+            d = Gtk.FileChooserDialog(title='¿Dónde guardo la copia de seguridad?', transient_for=self, action=Gtk.FileChooserAction.SAVE)
+            d.add_buttons('Cancelar', Gtk.ResponseType.CANCEL, 'Guardar copia', Gtk.ResponseType.OK)
+            d.set_do_overwrite_confirmation(True)
+            d.set_current_name(f'claves_copia_{time.strftime("%Y-%m-%d_%H%M")}.tar.gz')
+            f = Gtk.FileFilter(); f.set_name('Copia comprimida (.tar.gz)'); f.add_pattern('*.tar.gz'); d.add_filter(f)
+            if d.run() != Gtk.ResponseType.OK: d.destroy(); return
+            destino = d.get_filename(); d.destroy()
+            if not destino.endswith('.tar.gz'): destino += '.tar.gz'
+            self.estado('Haciendo la copia…')
+            def listo(r):
+                if isinstance(r, Exception): self.estado(str(r)); return
+                ok, texto = r; self.estado()
+                self.msg(texto + ('\n\nGuardala en un lugar seguro: las claves siguen cifradas, pero quien tenga el archivo y tu clave GPG las puede leer.' if ok else ''), Gtk.MessageType.INFO if ok else Gtk.MessageType.ERROR)
+            en_hilo(lambda: store.copia_seguridad(destino), listo)
+
+        def restaurar(self, *_):
+            d = Gtk.FileChooserDialog(title='¿De dónde recupero la copia de seguridad?', transient_for=self, action=Gtk.FileChooserAction.OPEN)
+            d.add_buttons('Cancelar', Gtk.ResponseType.CANCEL, 'Elegir', Gtk.ResponseType.OK)
+            f = Gtk.FileFilter(); f.set_name('Copias (.tar.gz)'); f.add_pattern('*.tar.gz'); f.add_pattern('*.tgz'); d.add_filter(f)
+            if d.run() != Gtk.ResponseType.OK: d.destroy(); return
+            origen = d.get_filename(); d.destroy()
+            ok, msg, top, n = Store.revisar_copia(origen)
+            if not ok: self.msg(msg, Gtk.MessageType.ERROR); return
+            if not self.pregunta(f'La copia tiene {n} entradas. Tu almacén actual tiene {store.contar()}.\n\nSe va a reemplazar el almacén por el de la copia. Lo que tenés ahora NO se borra: queda al lado, con la fecha, por si querés volver.\n\n¿Restaurar?'): return
+            self.estado('Restaurando…')
+            def listo(r):
+                if isinstance(r, Exception): self.estado(str(r)); return
+                ok, texto = r; self.sel = None; self.modo = 'nada'; self.txt.get_buffer().set_text(''); self.estado(); self.recargar()
+                self.msg(texto, Gtk.MessageType.INFO if ok else Gtk.MessageType.ERROR)
+            en_hilo(lambda: store.restaurar(origen), listo)
+
+        def acerca_de(self, *_):
+            v = store.versiones()
+            d = Gtk.AboutDialog(transient_for=self, modal=True)
+            d.set_program_name('Claves'); d.set_version(f'{VERSION} ({FECHA_VERSION})')
+            d.set_comments('Ventana simple para el almacén de claves de «pass». Siempre lee el disco, verifica cada guardado y no pisa cambios ajenos. '
+                           'No tiene criptografía propia: todo lo hace pass, GPG y git.\n\n'
+                           f'Almacén: {store.root}  ({store.contar()} entradas)\n{v["pass"]}\n{v["gpg"]}\n{v["git"]}\n'
+                           f'Python {sys.version.split()[0]} · GTK {Gtk.get_major_version()}.{Gtk.get_minor_version()}.{Gtk.get_micro_version()}\n'
+                           f'Formato guardado en: {dir_config() / "plantilla.txt"}')
+            d.set_authors(['Carlos Mammoli (idea, pedidos y pruebas)', 'Hecho con Claude (Anthropic)'])
+            d.set_copyright('© 2026 Carlos Mammoli — MG Digital'); d.set_license_type(Gtk.License.MIT_X11)
+            d.set_website('https://github.com/camammoli/claves-app'); d.set_website_label('github.com/camammoli/claves-app')
+            try: d.set_logo(GdkPixbuf.Pixbuf.new_from_file_at_size(str(AQUI / 'claves.png'), 96, 96))
+            except Exception: pass
+            d.run(); d.destroy()
+
+    v = Ventana()
+    guion = os.environ.get('CLAVES_PRUEBA')   # solo para pruebas automáticas: corre un guion con la ventana ya armada
+    if guion:
+        GLib.timeout_add(500, lambda: (exec(open(guion).read(), {'v': v, 'store': store, 'Gtk': Gtk, 'GLib': GLib}), False)[1])
+    Gtk.main()
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

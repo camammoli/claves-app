@@ -1,0 +1,17 @@
+# Historial de cambios
+
+## 0.3.0 — 17/12/2026
+- **Generador de claves configurable** (longitud, mínimos de mayúsculas/minúsculas/números/especiales, especiales permitidos, evitar caracteres que se confunden), con botón **Otra**, **medidor de fortaleza** (bits de entropía) y **tiempo medio de fuerza bruta** estimado. Se recuerda la última configuración. Disponible al crear y al editar. Ventana de tamaño fijo.
+- **Nueva entrada**: selector de carpeta (preseleccionada la de lo elegido), línea «Se va a crear en: …», aviso si va a la raíz, formulario modal. Crear una entrada mientras se edita otra no saca de la edición.
+- **Mover / renombrar** con árbol de carpetas, botón **Crear carpeta** y vista previa del destino; no ofrece mover una carpeta dentro de sí misma.
+- Al editar solo se muestran **Generar clave, Guardar y Cancelar**.
+- Si vence la sesión de GPG y se cancela la frase al verificar, el aviso dice claramente que **sí se guardó** pero no se pudo comprobar.
+- Corregido: **bucle infinito de pedido de frase** tras equivocarse (la lista se reconstruía al volver el foco y disparaba otra lectura).
+- Corregido: la selección ya no se mueve al abrir/cancelar Nueva; «Insertar formato» no se «va a cualquier lado»; ventanas Formato y Nueva con el cuadro de texto a tamaño correcto.
+- Licencia MIT, `instalar.sh` para el menú de aplicaciones, documentación.
+
+## 0.2.0 — 17/12/2026
+- Un clic en la entrada la muestra. Íconos. **Copia de seguridad** y **Restaurar** (con validación; no borra lo actual). **Formato** (plantilla editable). **Acerca de**.
+
+## 0.1 — 17/12/2026
+- Primera versión: árbol que siempre lee el disco, ver/editar/crear/mover/borrar con verificación por relectura, sincronización con git.

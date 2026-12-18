@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Claves
+Comment=Almacén de claves (pass)
+Exec=python3 @DIR@/claves.py
+Icon=@DIR@/claves.png
+Terminal=false
+Categories=Utility;Security;
