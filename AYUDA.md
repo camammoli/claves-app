@@ -42,7 +42,7 @@ El botón **Configuración** (arriba) tiene dos opciones, que se recuerdan para 
 ## Cuaderno impreso (botón Cuaderno)
 - Arma un **PDF para imprimir** con tus claves, pensado como respaldo en papel que no depende de GPG, del disco ni de ningún programa.
 - Elegís qué carpetas incluir (todas por defecto), el papel (**A5** para cuaderno o **A4**) y si querés el renglón «Notas» en cada entrada.
-- Tiene portada, **índice con número de página**, fecha y versión al pie de cada hoja, letra monoespaciada grande que distingue 0/O y 1/l/I, la clave (primera línea) en negrita y un renglón para anotar cambios a mano.
+- Tiene portada y **índice con número de página** (los dos se pueden quitar con sus casillas), fecha y versión al pie de cada hoja, letra monoespaciada grande que distingue 0/O y 1/l/I, la clave (primera línea) en negrita y un renglón para anotar cambios a mano.
 - Lee las entradas con GPG (si pide la frase, escribila). El PDF se arma en **memoria** (`/dev/shm`, permisos solo tuyos) y se borra solo al cerrar Claves.
 - **Formato compacto**: letra más chica, dos columnas por hoja y entradas pegadas (sin renglón de notas por defecto). Con 271 entradas, el cuaderno A5 pasa de unas 55 páginas a 13. Después podés imprimirlo varias páginas por hoja.
 - **Marcar todas / Desmarcar todas** para elegir rápido las carpetas.

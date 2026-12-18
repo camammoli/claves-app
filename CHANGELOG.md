@@ -1,5 +1,8 @@
 # Historial de cambios
 
+## 0.4.2 — 18/12/2026
+- Cuaderno: **Portada** e **Índice** opcionales (casillas); la numeración de páginas y el índice se ajustan solos.
+
 ## 0.4.1 — 18/12/2026
 - Cuaderno: **formato compacto** (letra más chica, dos columnas por hoja, entradas pegadas; 271 entradas en A5: de ~55 a 13 páginas).
 - Cuaderno: botones **Marcar todas / Desmarcar todas** para elegir las carpetas.

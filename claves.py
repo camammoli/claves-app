@@ -9,7 +9,7 @@ Uso:  claves.py [--store RUTA]      (por defecto PASSWORD_STORE_DIR o ~/.passwor
 import hashlib, os, secrets, shutil, string, subprocess, sys, tarfile, tempfile, threading, time
 from pathlib import Path
 
-VERSION = '0.4.1'
+VERSION = '0.4.2'
 FECHA_VERSION = '18/12/2026'
 CLIP_SEGUNDOS = 45          # valor de fábrica; se puede cambiar desde la ventana (opciones.json)
 CLIP_MIN, CLIP_MAX = 5, 600
@@ -316,7 +316,7 @@ def guardar_opciones(op):
 # ───────────────────────── cuaderno impreso (PDF) ─────────────────────────
 PAPELES = {'A5': (419.5, 595.3), 'A4': (595.3, 841.9)}   # puntos (1 pt = 1/72 pulgada)
 
-def generar_cuaderno(entradas, destino, papel='A5', titulo='Cuaderno de claves', origen='', notas=True, fecha=None, compacto=False):
+def generar_cuaderno(entradas, destino, papel='A5', titulo='Cuaderno de claves', origen='', notas=True, fecha=None, compacto=False, portada=True, indice=True):
     """Arma un PDF para imprimir con las entradas [(ruta, texto)]. Letra monoespaciada y grande, la primera línea (la clave) en negrita,
     índice con página, fecha en cada hoja y un renglón libre por entrada. Solo usa cairo (ya viene con GTK). Devuelve la cantidad de páginas."""
     import cairo, textwrap, datetime
@@ -368,7 +368,7 @@ def generar_cuaderno(entradas, destino, papel='A5', titulo='Cuaderno de claves',
     ind = []
     for ruta, _ in bloques:
         for j, c in enumerate(envolver(ruta, cols - 5)): ind.append((c, ruta if j == 0 else None))
-    n_ind = max(1, -(-(len(ind) + 3) // (por_pagina * ncol))); total = 1 + n_ind + n_hojas
+    n_ind = max(1, -(-(len(ind) + 3) // (por_pagina * ncol))) if indice else 0; n_por = 1 if portada else 0; total = n_por + n_ind + n_hojas
     nro = [0]
     def marco(izq, centro=''):
         nro[0] += 1
@@ -380,15 +380,15 @@ def generar_cuaderno(entradas, destino, papel='A5', titulo='Cuaderno de claves',
         ctx.move_to(M, H - M + 4); ctx.show_text(pie[:cols + 12])
         ctx.set_source_rgb(0, 0, 0)
     # portada
-    nro[0] += 0
-    fuente(True, 24 if papel == 'A5' else 30); ctx.move_to(M, H * .30); ctx.show_text(titulo)
-    fuente(False, 12); y = H * .30 + 34
-    for t in (f'Impreso el {fecha}', f'{len(entradas)} entradas · {origen}', '', 'CONTIENE CLAVES EN CLARO:', 'guardalo en un lugar seguro (bajo llave) y',
-              'destruilo (trituradora) cuando lo reemplaces.', '', 'Lo cambiado después de esta fecha no está acá.',
-              'Cada entrada tiene un renglón de «Notas».'):
-        fuente(t.startswith('CONTIENE'), 12); ctx.move_to(M, y); ctx.show_text(t); y += 18
-    fuente(False, 8); ctx.set_source_rgb(.35, .35, .35); ctx.move_to(M, H - M + 4); ctx.show_text(f'Claves {VERSION} — github.com/camammoli/claves-app'); ctx.set_source_rgb(0, 0, 0)
-    nro[0] = 1; sup.show_page()
+    if portada:
+        fuente(True, 24 if papel == 'A5' else 30); ctx.move_to(M, H * .30); ctx.show_text(titulo)
+        fuente(False, 12); y = H * .30 + 34
+        for t in (f'Impreso el {fecha}', f'{len(entradas)} entradas · {origen}', '', 'CONTIENE CLAVES EN CLARO:', 'guardalo en un lugar seguro (bajo llave) y',
+                  'destruilo (trituradora) cuando lo reemplaces.', '', 'Lo cambiado después de esta fecha no está acá.',
+                  'Cada entrada tiene un renglón de «Notas».'):
+            fuente(t.startswith('CONTIENE'), 12); ctx.move_to(M, y); ctx.show_text(t); y += 18
+        fuente(False, 8); ctx.set_source_rgb(.35, .35, .35); ctx.move_to(M, H - M + 4); ctx.show_text(f'Claves {VERSION} — github.com/camammoli/claves-app'); ctx.set_source_rgb(0, 0, 0)
+        nro[0] = 1; sup.show_page()
     # índice
     cap = por_pagina * ncol
     for k in range(n_ind):
@@ -397,7 +397,7 @@ def generar_cuaderno(entradas, destino, papel='A5', titulo='Cuaderno de claves',
             x0 = M + (j // por_pagina) * (ancho_col + hueco); y = arriba + LH * (1 + j % por_pagina)
             fuente(); ctx.move_to(x0, y); ctx.show_text(c)
             if ruta is not None:
-                pg = str(1 + n_ind + hoja_de(pag_de[ruta]) + 1)
+                pg = str(n_por + n_ind + hoja_de(pag_de[ruta]) + 1)
                 ctx.move_to(x0 + ancho_col - ctx.text_extents(pg).x_advance, y); ctx.show_text(pg)
         sup.show_page()
     # cuerpo
@@ -542,7 +542,7 @@ El botón **Configuración** (arriba) tiene dos opciones, que se recuerdan para 
 ## Cuaderno impreso (botón Cuaderno)
 - Arma un **PDF para imprimir** con tus claves, pensado como respaldo en papel que no depende de GPG, del disco ni de ningún programa.
 - Elegís qué carpetas incluir (todas por defecto), el papel (**A5** para cuaderno o **A4**) y si querés el renglón «Notas» en cada entrada.
-- Tiene portada, **índice con número de página**, fecha y versión al pie de cada hoja, letra monoespaciada grande que distingue 0/O y 1/l/I, la clave (primera línea) en negrita y un renglón para anotar cambios a mano.
+- Tiene portada y **índice con número de página** (los dos se pueden quitar con sus casillas), fecha y versión al pie de cada hoja, letra monoespaciada grande que distingue 0/O y 1/l/I, la clave (primera línea) en negrita y un renglón para anotar cambios a mano.
 - Lee las entradas con GPG (si pide la frase, escribila). El PDF se arma en **memoria** (`/dev/shm`, permisos solo tuyos) y se borra solo al cerrar Claves.
 - **Formato compacto**: letra más chica, dos columnas por hoja y entradas pegadas (sin renglón de notas por defecto). Con 271 entradas, el cuaderno A5 pasa de unas 55 páginas a 13. Después podés imprimirlo varias páginas por hoja.
 - **Marcar todas / Desmarcar todas** para elegir rápido las carpetas.
@@ -1131,12 +1131,14 @@ def main():
             cp = Gtk.ComboBoxText(); [cp.append_text(x) for x in ('A5 (cuaderno, recomendado)', 'A4 (hoja entera)')]; cp.set_active(0); f.add(cp)
             cn = Gtk.CheckButton(label='Renglón «Notas» en cada entrada'); cn.set_active(True); f.add(cn)
             fc2 = Gtk.Box(spacing=10); a.add(fc2)
+            cpo = Gtk.CheckButton(label='Portada'); cpo.set_active(True); fc2.add(cpo)
+            cin = Gtk.CheckButton(label='Índice'); cin.set_active(True); fc2.add(cin)
             cc = Gtk.CheckButton(label='Formato compacto (letra más chica, dos columnas, entradas pegadas: muchas menos hojas)'); fc2.add(cc)
             cc.connect('toggled', lambda w: (cn.set_active(not w.get_active()),))
             av = Gtk.Label(xalign=0); av.set_line_wrap(True)
             av.set_markup('<span foreground="#a33"><b>Ojo:</b> el papel tendrá las claves en claro. Si imprimís por una impresora de red, el texto viaja sin cifrar y el sistema de impresión puede guardar una copia. Lo más prudente es guardar el PDF e imprimirlo desde una compu de confianza.</span>'); a.add(av)
             d.show_all(); r = d.run()
-            compacto = cc.get_active(); elegidas = [ru for c, ru in checks if c.get_active()]; papel = 'A5' if cp.get_active() == 0 else 'A4'; notas = cn.get_active(); d.destroy()
+            compacto = cc.get_active(); con_portada = cpo.get_active(); con_indice = cin.get_active(); elegidas = [ru for c, ru in checks if c.get_active()]; papel = 'A5' if cp.get_active() == 0 else 'A4'; notas = cn.get_active(); d.destroy()
             if r != Gtk.ResponseType.OK: return
             if not elegidas: self.msg('No elegiste ninguna carpeta.', Gtk.MessageType.WARNING); return
             rutas = [x for x, c in store.arbol() if not c and any(('/' not in x) if e == '' else (x == e or x.startswith(e + '/')) for e in elegidas)]
@@ -1150,7 +1152,7 @@ def main():
                     else: fallos.append(x)
                 dest = Path('/dev/shm') / ('claves_cuaderno_%d.pdf' % os.getpid())
                 dest.touch(mode=0o600); os.chmod(dest, 0o600)
-                n = generar_cuaderno(ent, dest, papel, origen=str(store.root).replace(str(Path.home()), '~'), notas=notas, compacto=compacto)
+                n = generar_cuaderno(ent, dest, papel, origen=str(store.root).replace(str(Path.home()), '~'), notas=notas, compacto=compacto, portada=con_portada, indice=con_indice)
                 return dest, n, len(ent), fallos
             def listo(res):
                 self.creando = False; self.refrescar_cabecera(); self.estado()
