@@ -9,7 +9,7 @@ Uso:  claves.py [--store RUTA]      (por defecto PASSWORD_STORE_DIR o ~/.passwor
 import hashlib, os, secrets, shutil, string, subprocess, sys, tarfile, tempfile, threading, time
 from pathlib import Path
 
-VERSION = '0.4.0'
+VERSION = '0.4.1'
 FECHA_VERSION = '18/12/2026'
 CLIP_SEGUNDOS = 45          # valor de fábrica; se puede cambiar desde la ventana (opciones.json)
 CLIP_MIN, CLIP_MAX = 5, 600
@@ -316,19 +316,22 @@ def guardar_opciones(op):
 # ───────────────────────── cuaderno impreso (PDF) ─────────────────────────
 PAPELES = {'A5': (419.5, 595.3), 'A4': (595.3, 841.9)}   # puntos (1 pt = 1/72 pulgada)
 
-def generar_cuaderno(entradas, destino, papel='A5', titulo='Cuaderno de claves', origen='', notas=True, fecha=None):
+def generar_cuaderno(entradas, destino, papel='A5', titulo='Cuaderno de claves', origen='', notas=True, fecha=None, compacto=False):
     """Arma un PDF para imprimir con las entradas [(ruta, texto)]. Letra monoespaciada y grande, la primera línea (la clave) en negrita,
     índice con página, fecha en cada hoja y un renglón libre por entrada. Solo usa cairo (ya viene con GTK). Devuelve la cantidad de páginas."""
     import cairo, textwrap, datetime
     fecha = fecha or datetime.date.today().strftime('%d/%m/%Y')
-    W, H = PAPELES[papel]; M = 34.0 if papel == 'A5' else 50.0
-    TAM = 9.6 if papel == 'A5' else 11.0; LH = TAM * 1.38
+    W, H = PAPELES[papel]
+    if compacto: M = 22.0 if papel == 'A5' else 32.0; TAM = 6.6 if papel == 'A5' else 7.6; LH = TAM * 1.2
+    else: M = 34.0 if papel == 'A5' else 50.0; TAM = 9.6 if papel == 'A5' else 11.0; LH = TAM * 1.38
     sup = cairo.PDFSurface(str(destino), W, H); ctx = cairo.Context(sup)
     sup.set_metadata(cairo.PDFMetadata.TITLE, titulo)
     def fuente(neg=False, tam=TAM):
         ctx.select_font_face('DejaVu Sans Mono', cairo.FontSlant.NORMAL, cairo.FontWeight.BOLD if neg else cairo.FontWeight.NORMAL); ctx.set_font_size(tam)
     fuente(); cw = ctx.text_extents('M').x_advance
-    cols = max(20, int((W - 2 * M) / cw))
+    ncol = 2 if compacto else 1; hueco = 14.0
+    ancho_col = (W - 2 * M - hueco * (ncol - 1)) / ncol
+    cols = max(20, int(ancho_col / cw))
     arriba = M + 16; abajo = H - M - 10
     por_pagina = int((abajo - arriba) / LH)
     def envolver(t, ancho):
@@ -350,19 +353,22 @@ def generar_cuaderno(entradas, destino, papel='A5', titulo='Cuaderno de claves',
         nonlocal actual, libre
         paginas.append(actual); actual = []; libre = por_pagina
     for ruta, bl in bloques:
-        alto = len(bl) + 1
+        alto = len(bl) + (0 if compacto else 1)
         if alto > libre and alto <= por_pagina and actual: nueva_pagina()
         pag_de[ruta] = len(paginas)   # 0-based dentro del cuerpo
         for i, l in enumerate(bl):
             if libre < 1 + (2 if i == 0 else 0): nueva_pagina()
             actual.append(l); libre -= 1
-        if libre >= 1: actual.append(('', 'n')); libre -= 1
+        if libre >= 1 and not compacto: actual.append(('', 'n')); libre -= 1
     if actual or not paginas: paginas.append(actual)
+    # en compacto cada «página» lógica es una columna: dos columnas por hoja
+    n_hojas = -(-len(paginas) // ncol)
+    hoja_de = lambda u: u // ncol
     # 3) índice (ruta ...... página) a la altura de las páginas que ocupe
     ind = []
     for ruta, _ in bloques:
         for j, c in enumerate(envolver(ruta, cols - 5)): ind.append((c, ruta if j == 0 else None))
-    n_ind = max(1, -(-(len(ind) + 3) // por_pagina)); total = 1 + n_ind + len(paginas)
+    n_ind = max(1, -(-(len(ind) + 3) // (por_pagina * ncol))); total = 1 + n_ind + n_hojas
     nro = [0]
     def marco(izq, centro=''):
         nro[0] += 1
@@ -384,26 +390,28 @@ def generar_cuaderno(entradas, destino, papel='A5', titulo='Cuaderno de claves',
     fuente(False, 8); ctx.set_source_rgb(.35, .35, .35); ctx.move_to(M, H - M + 4); ctx.show_text(f'Claves {VERSION} — github.com/camammoli/claves-app'); ctx.set_source_rgb(0, 0, 0)
     nro[0] = 1; sup.show_page()
     # índice
+    cap = por_pagina * ncol
     for k in range(n_ind):
         marco(f'{titulo} — índice')
-        trozo = ind[k * por_pagina:(k + 1) * por_pagina]; y = arriba + LH
-        for c, ruta in trozo:
-            fuente(); ctx.move_to(M, y); ctx.show_text(c)
+        for j, (c, ruta) in enumerate(ind[k * cap:(k + 1) * cap]):
+            x0 = M + (j // por_pagina) * (ancho_col + hueco); y = arriba + LH * (1 + j % por_pagina)
+            fuente(); ctx.move_to(x0, y); ctx.show_text(c)
             if ruta is not None:
-                pg = str(1 + n_ind + pag_de[ruta] + 1)
-                ctx.move_to(W - M - ctx.text_extents(pg).x_advance, y); ctx.show_text(pg)
-            y += LH
+                pg = str(1 + n_ind + hoja_de(pag_de[ruta]) + 1)
+                ctx.move_to(x0 + ancho_col - ctx.text_extents(pg).x_advance, y); ctx.show_text(pg)
         sup.show_page()
     # cuerpo
-    for pg in paginas:
-        marco(titulo); y = arriba + LH
-        for t, est in pg:
-            if est == 'tit':
-                ctx.set_source_rgb(.9, .9, .9); ctx.rectangle(M - 3, y - LH + 3, W - 2 * M + 6, LH - .5); ctx.fill(); ctx.set_source_rgb(0, 0, 0); fuente(True)
-            elif est == 'neg': fuente(True)
-            elif est == 'nota': fuente(False); ctx.set_source_rgb(.45, .45, .45)
-            else: fuente()
-            ctx.move_to(M, y); ctx.show_text(t); ctx.set_source_rgb(0, 0, 0); y += LH
+    for h in range(n_hojas):
+        marco(titulo)
+        for ci, pg in enumerate(paginas[h * ncol:(h + 1) * ncol]):
+            x0 = M + ci * (ancho_col + hueco); y = arriba + LH
+            for t, est in pg:
+                if est == 'tit':
+                    ctx.set_source_rgb(.9, .9, .9); ctx.rectangle(x0 - 3, y - LH + 3, ancho_col + 6, LH - .5); ctx.fill(); ctx.set_source_rgb(0, 0, 0); fuente(True)
+                elif est == 'neg': fuente(True)
+                elif est == 'nota': fuente(False); ctx.set_source_rgb(.45, .45, .45)
+                else: fuente()
+                ctx.move_to(x0, y); ctx.show_text(t); ctx.set_source_rgb(0, 0, 0); y += LH
         sup.show_page()
     sup.finish()
     return total
@@ -536,6 +544,8 @@ El botón **Configuración** (arriba) tiene dos opciones, que se recuerdan para 
 - Elegís qué carpetas incluir (todas por defecto), el papel (**A5** para cuaderno o **A4**) y si querés el renglón «Notas» en cada entrada.
 - Tiene portada, **índice con número de página**, fecha y versión al pie de cada hoja, letra monoespaciada grande que distingue 0/O y 1/l/I, la clave (primera línea) en negrita y un renglón para anotar cambios a mano.
 - Lee las entradas con GPG (si pide la frase, escribila). El PDF se arma en **memoria** (`/dev/shm`, permisos solo tuyos) y se borra solo al cerrar Claves.
+- **Formato compacto**: letra más chica, dos columnas por hoja y entradas pegadas (sin renglón de notas por defecto). Con 271 entradas, el cuaderno A5 pasa de unas 55 páginas a 13. Después podés imprimirlo varias páginas por hoja.
+- **Marcar todas / Desmarcar todas** para elegir rápido las carpetas.
 - **Guardar PDF…** lo copia donde elijas (con permisos solo para vos). **Abrir para imprimir** lo muestra en el visor de PDF.
 - Cuidado: el papel (y el PDF) tienen las claves en claro. Guardalo bajo llave, destruilo cuando lo reemplaces y, si guardaste el PDF, borralo y vaciá la papelera. Si la impresora es de red, el texto viaja sin cifrar.
 - La ventana te dice cuándo fue el último cuaderno y te avisa si pasaron más de 90 días: conviene reimprimirlo cada tres meses.
@@ -1105,21 +1115,28 @@ def main():
                     dias = (datetime.date.today() - datetime.date.fromisoformat(ult)).days
                     txt = f'Último cuaderno armado: {datetime.date.fromisoformat(ult).strftime("%d/%m/%Y")} (hace {dias} días).' + ('  ⚠ Conviene reimprimirlo (pasaron más de 90 días).' if dias > 90 else '')
                 except ValueError: pass
-            l = Gtk.Label(xalign=0); l.set_line_wrap(True); l.set_markup('<b>%s</b>\nElegí qué carpetas incluir. El PDF se arma en memoria (no queda en el disco salvo que lo guardes) y se borra solo al cerrar Claves.' % GLib.markup_escape_text(txt)); a.add(l)
+            l = Gtk.Label(xalign=0); l.set_line_wrap(True); l.set_markup('<b>%s</b>\nElegí qué carpetas incluir (podés marcar o desmarcar todas de una vez). El PDF se arma en memoria (no queda en el disco salvo que lo guardes) y se borra solo al cerrar Claves.' % GLib.markup_escape_text(txt)); a.add(l)
             checks = []
             def chk(texto, rutas, marcado=True):
                 c = Gtk.CheckButton(label=texto); c.set_active(marcado); checks.append((c, rutas)); return c
             caja = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, margin=6)
             for t in tops: caja.add(chk(f'{t}   ({store.contar(t)} entradas)', t))
             if raiz_sueltas: caja.add(chk(f'(entradas sueltas en la raíz)   ({len(raiz_sueltas)})', ''))
-            sc = Gtk.ScrolledWindow(); sc.set_shadow_type(Gtk.ShadowType.IN); sc.set_min_content_height(190); sc.add(caja); a.pack_start(sc, True, True, 0)
+            sc = Gtk.ScrolledWindow(); sc.set_shadow_type(Gtk.ShadowType.IN); sc.set_min_content_height(190); sc.add(caja)
+            bt = Gtk.Box(spacing=8); a.add(bt)
+            bt.add(boton(icono('edit-select-all', 'object-select'), 'Marcar todas', lambda *_: [c.set_active(True) for c, _r in checks]))
+            bt.add(boton(icono('edit-clear', 'edit-delete'), 'Desmarcar todas', lambda *_: [c.set_active(False) for c, _r in checks]))
+            a.pack_start(sc, True, True, 0)
             f = Gtk.Box(spacing=10); a.add(f); f.add(Gtk.Label(label='Papel:'))
             cp = Gtk.ComboBoxText(); [cp.append_text(x) for x in ('A5 (cuaderno, recomendado)', 'A4 (hoja entera)')]; cp.set_active(0); f.add(cp)
             cn = Gtk.CheckButton(label='Renglón «Notas» en cada entrada'); cn.set_active(True); f.add(cn)
+            fc2 = Gtk.Box(spacing=10); a.add(fc2)
+            cc = Gtk.CheckButton(label='Formato compacto (letra más chica, dos columnas, entradas pegadas: muchas menos hojas)'); fc2.add(cc)
+            cc.connect('toggled', lambda w: (cn.set_active(not w.get_active()),))
             av = Gtk.Label(xalign=0); av.set_line_wrap(True)
             av.set_markup('<span foreground="#a33"><b>Ojo:</b> el papel tendrá las claves en claro. Si imprimís por una impresora de red, el texto viaja sin cifrar y el sistema de impresión puede guardar una copia. Lo más prudente es guardar el PDF e imprimirlo desde una compu de confianza.</span>'); a.add(av)
             d.show_all(); r = d.run()
-            elegidas = [ru for c, ru in checks if c.get_active()]; papel = 'A5' if cp.get_active() == 0 else 'A4'; notas = cn.get_active(); d.destroy()
+            compacto = cc.get_active(); elegidas = [ru for c, ru in checks if c.get_active()]; papel = 'A5' if cp.get_active() == 0 else 'A4'; notas = cn.get_active(); d.destroy()
             if r != Gtk.ResponseType.OK: return
             if not elegidas: self.msg('No elegiste ninguna carpeta.', Gtk.MessageType.WARNING); return
             rutas = [x for x, c in store.arbol() if not c and any(('/' not in x) if e == '' else (x == e or x.startswith(e + '/')) for e in elegidas)]
@@ -1133,7 +1150,7 @@ def main():
                     else: fallos.append(x)
                 dest = Path('/dev/shm') / ('claves_cuaderno_%d.pdf' % os.getpid())
                 dest.touch(mode=0o600); os.chmod(dest, 0o600)
-                n = generar_cuaderno(ent, dest, papel, origen=str(store.root).replace(str(Path.home()), '~'), notas=notas)
+                n = generar_cuaderno(ent, dest, papel, origen=str(store.root).replace(str(Path.home()), '~'), notas=notas, compacto=compacto)
                 return dest, n, len(ent), fallos
             def listo(res):
                 self.creando = False; self.refrescar_cabecera(); self.estado()
@@ -1142,7 +1159,7 @@ def main():
                 d2 = Gtk.Dialog(title='Cuaderno listo', transient_for=self, modal=True)
                 d2.add_buttons('Cerrar', Gtk.ResponseType.CLOSE, 'Guardar PDF…', 1, 'Abrir para imprimir', 2)
                 b = d2.get_content_area(); b.set_border_width(14); b.set_spacing(8)
-                m = f'Cuaderno armado: {cant} entradas, {n} páginas ({papel}).'
+                m = f'Cuaderno armado: {cant} entradas, {n} páginas ({papel}{", compacto" if compacto else ""}).'
                 if fallos: m += f'\n⚠ No se pudieron leer {len(fallos)} entradas (no están en el cuaderno): ' + ', '.join(fallos[:6]) + ('…' if len(fallos) > 6 else '')
                 lb = Gtk.Label(label=m, xalign=0); lb.set_line_wrap(True); lb.set_max_width_chars(60); b.add(lb)
                 b.add(Gtk.Label(label='«Abrir para imprimir» lo muestra en el visor de PDF (de ahí imprimís). El archivo temporal se borra al cerrar Claves.', xalign=0, wrap=True, max_width_chars=60))

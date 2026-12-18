@@ -1,5 +1,9 @@
 # Historial de cambios
 
+## 0.4.1 — 18/12/2026
+- Cuaderno: **formato compacto** (letra más chica, dos columnas por hoja, entradas pegadas; 271 entradas en A5: de ~55 a 13 páginas).
+- Cuaderno: botones **Marcar todas / Desmarcar todas** para elegir las carpetas.
+
 ## 0.4.0 — 18/12/2026
 - **Cuaderno impreso**: botón *Cuaderno* que arma un PDF (A5 o A4) con las carpetas que elijas: portada, índice con páginas, fecha en cada hoja, letra monoespaciada clara y renglón de notas. Se genera en memoria (`/dev/shm`) y se borra al cerrar; se puede guardar o abrir en el visor para imprimir. Avisa si el último cuaderno tiene más de 90 días.
 

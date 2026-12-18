@@ -115,5 +115,6 @@ claves.guardar_opciones({'clip_segundos': 30, 'ocultar_segundos': -5}); res.appe
 pdf = os.path.join(tmp, 'c.pdf'); npag = claves.generar_cuaderno([('A/uno', 'Xk9$0Ol1I\nusuario: u'), ('B/dos', 'otra\n' + 'larga ' * 80)], pdf, 'A5')
 res.append(ok(npag >= 3 and open(pdf, 'rb').read(5) == b'%PDF-', 'cuaderno: genera un PDF con portada, índice y cuerpo'))
 res.append(ok(claves.generar_cuaderno([], os.path.join(tmp, 'v.pdf'), 'A4') >= 3, 'cuaderno: también con almacén vacío (A4)'))
+res.append(ok(claves.generar_cuaderno([('A/x%d' % i, 'clave%d\nusuario: u' % i) for i in range(200)], os.path.join(tmp, 'k.pdf'), 'A5', notas=False, compacto=True) < claves.generar_cuaderno([('A/x%d' % i, 'clave%d\nusuario: u' % i) for i in range(200)], os.path.join(tmp, 'n.pdf'), 'A5'), 'cuaderno compacto usa menos páginas'))
 shutil.rmtree(tmp, ignore_errors=True)
 print('\nTODO OK' if all(res) else '\nHAY FALLAS'); sys.exit(0 if all(res) else 1)
