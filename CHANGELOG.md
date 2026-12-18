@@ -1,5 +1,9 @@
 # Historial de cambios
 
+## 0.3.3 — 17/12/2026
+- Al **editar** o **crear una entrada nueva** solo quedan disponibles Generar clave, Insertar formato, Guardar/Crear y Cancelar; los botones generales de arriba (Nueva, Recargar, Sincronizar, Copia de seguridad, Restaurar, Formato, Ayuda, Acerca de) y F1 se deshabilitan hasta terminar.
+- El formulario de **Nueva entrada** suma el botón **Insertar formato**.
+
 ## 0.3.2 — 17/12/2026
 - Vuelve el botón **Insertar formato** en la edición (la barra de edición queda: Generar clave, Insertar formato, Guardar, Cancelar). Agrega la plantilla al final del texto, sin preguntar.
 

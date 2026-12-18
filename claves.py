@@ -9,7 +9,7 @@ Uso:  claves.py [--store RUTA]      (por defecto PASSWORD_STORE_DIR o ~/.passwor
 import hashlib, os, secrets, shutil, string, subprocess, sys, tarfile, tempfile, threading, time
 from pathlib import Path
 
-VERSION = '0.3.2'
+VERSION = '0.3.3'
 FECHA_VERSION = '17/12/2026'
 CLIP_SEGUNDOS = 45
 AQUI = Path(__file__).resolve().parent
@@ -354,7 +354,7 @@ Claves es una ventana para usar tu almacén de claves de `pass` sin escribir com
 - Si te equivocás con la frase de GPG, la ventana de la frase la pide de nuevo unas pocas veces y después Claves muestra el aviso «No se pudo leer». No insiste: tocá «Mostrar» cuando quieras reintentar.
 
 ## Editar una entrada
-- **Editar** habilita el texto. Mientras editás solo hay cuatro botones: **Generar clave**, **Insertar formato**, **Guardar** y **Cancelar**.
+- **Editar** habilita el texto. Mientras editás (o creás una entrada nueva) solo están disponibles cuatro botones: **Generar clave**, **Insertar formato**, **Guardar** (**Crear** en una entrada nueva) y **Cancelar**. Los botones generales de arriba (Nueva, Recargar, Sincronizar, Copia de seguridad, Restaurar, Formato, Ayuda y Acerca de) quedan deshabilitados hasta que termines; F1 tampoco abre la ayuda.
 - **Generar clave** abre el generador y pone la clave elegida como primera línea (reemplaza la que había).
 - **Insertar formato** agrega la plantilla (ver «Formato») al final del texto, sin preguntar, y deja el cursor al principio de lo agregado; si el texto está vacío, la pone entera.
 - **Guardar** cifra, escribe y vuelve a leer la entrada para comprobar que quedó igual. Si la entrada cambió en el disco mientras la editabas (otra ventana, otra computadora, sincronización) o ya no existe, **no guarda** para no pisar nada; tu texto sigue en pantalla para que lo copies.
@@ -368,7 +368,8 @@ Claves es una ventana para usar tu almacén de claves de `pass` sin escribir com
 - Debajo siempre dice «Se va a crear en: …» con la ruta completa. Si no hay carpeta, te pregunta antes de crearla suelta en la raíz.
 - El texto parte del **Formato** (ver más abajo). Si dejás la primera línea sin cambiar, te avisa antes de guardar.
 - **Generar clave…** abre el generador y reemplaza la primera línea.
-- Si estás editando otra entrada y usás Nueva, al terminar seguís editando la anterior.
+- Mientras creás una entrada, el resto de la ventana está bloqueado; lo mismo al editar: primero terminá (Guardar/Crear) o cancelá.
+- El formulario tiene **Generar clave**, **Insertar formato** (agrega la plantilla al final), **Cancelar** y **Crear**.
 
 ## Generador de claves
 - **Longitud total**: de 4 a 256 caracteres.
@@ -481,16 +482,18 @@ def main():
 
             # barra superior con los botones generales
             hb = Gtk.HeaderBar(show_close_button=True, title='Claves', subtitle=str(store.root)); self.set_titlebar(hb)
-            hb.pack_start(boton(icono('list-add', 'document-new'), 'Nueva', self.nueva, 'Crear una entrada nueva'))
-            hb.pack_start(boton(icono('view-refresh'), 'Recargar', lambda *_: self.recargar(True), 'Volver a leer el disco'))
+            self.cab = []; self.creando = False; self.sincronizando = False
+            def cabeza(b, fin=False): self.cab.append(b); (hb.pack_end if fin else hb.pack_start)(b); return b
+            cabeza(boton(icono('list-add', 'document-new'), 'Nueva', self.nueva, 'Crear una entrada nueva'))
+            cabeza(boton(icono('view-refresh'), 'Recargar', lambda *_: self.recargar(True), 'Volver a leer el disco'))
             self.b_sync = boton(icono('emblem-synchronizing', 'network-transmit-receive', 'view-refresh'), 'Sincronizar', self.sincronizar, 'Traer y subir cambios (git)')
-            self.b_sync.set_sensitive(store.hay_remoto()); hb.pack_start(self.b_sync)
-            hb.pack_end(boton(icono('help-about'), 'Acerca de', self.acerca_de))
-            hb.pack_end(boton(icono('help-contents', 'dialog-question'), 'Ayuda', self.ayuda, 'Ayuda completa (F1)'))
-            self.connect('key-press-event', lambda w, ev: (self.ayuda(), True)[1] if ev.keyval == Gdk.KEY_F1 else False)
-            hb.pack_end(boton(icono('document-properties', 'preferences-other'), 'Formato', self.editar_formato, 'Plantilla sugerida para las entradas nuevas'))
-            hb.pack_end(boton(icono('document-open', 'folder-open'), 'Restaurar', self.restaurar, 'Restaurar el almacén desde una copia de seguridad'))
-            hb.pack_end(boton(icono('document-save-as', 'drive-harddisk', 'document-save'), 'Copia de seguridad', self.copia, 'Guardar una copia comprimida del almacén'))
+            cabeza(self.b_sync)
+            cabeza(boton(icono('help-about'), 'Acerca de', self.acerca_de), True)
+            cabeza(boton(icono('help-contents', 'dialog-question'), 'Ayuda', self.ayuda, 'Ayuda completa (F1)'), True)
+            self.connect('key-press-event', lambda w, ev: (self.ayuda() if not self.bloqueado() else None, True)[1] if ev.keyval == Gdk.KEY_F1 else False)
+            cabeza(boton(icono('document-properties', 'preferences-other'), 'Formato', self.editar_formato, 'Plantilla sugerida para las entradas nuevas'), True)
+            cabeza(boton(icono('document-open', 'folder-open'), 'Restaurar', self.restaurar, 'Restaurar el almacén desde una copia de seguridad'), True)
+            cabeza(boton(icono('document-save-as', 'drive-harddisk', 'document-save'), 'Copia de seguridad', self.copia, 'Guardar una copia comprimida del almacén'), True)
 
             caja = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL); self.add(caja)
             izq = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6); izq.set_size_request(330, -1)
@@ -550,9 +553,19 @@ def main():
             d.set_default_response(Gtk.ResponseType.OK); d.show_all(); r = d.run(); v = e.get_text().strip().strip('/'); d.destroy()
             return v if r == Gtk.ResponseType.OK and v else None
 
+        def bloqueado(self):
+            return self.modo == 'editando' or self.creando
+
+        def refrescar_cabecera(self):
+            # al editar o crear, solo valen los botones de edición: los generales quedan deshabilitados
+            libre = not self.bloqueado()
+            for b in self.cab:
+                b.set_sensitive(libre and (b is not self.b_sync or (store.hay_remoto() and not self.sincronizando)))
+
         def estado(self, aviso=''):
             self.aviso.set_markup(f'<span foreground="#a33">{GLib.markup_escape_text(aviso)}</span>' if aviso else '')
             m, hay = self.modo, self.sel is not None
+            self.refrescar_cabecera()
             carpeta = hay and store.es_carpeta(self.sel)
             vis = {'copiar': m in ('cerrada', 'viendo') and not carpeta, 'mostrar': m == 'cerrada', 'editar': m == 'viendo',
                    'generar': m == 'editando', 'formato_ins': m == 'editando', 'guardar': m == 'editando', 'cancelar': m == 'editando', 'mover': hay and m != 'editando', 'borrar': hay and m != 'editando'}
@@ -655,8 +668,11 @@ def main():
             b.place_cursor(b.get_start_iter()); self.txt.grab_focus()
 
         def insertar_formato(self, *_):
-            # sin preguntar: se agrega al final (o reemplaza si el texto estaba vacío) y se deja el cursor ahí, con foco en el texto
-            b = self.txt.get_buffer(); plantilla = leer_plantilla()
+            self.insertar_plantilla(self.txt)
+
+        def insertar_plantilla(self, tv):
+            # sin preguntar: se agrega al final (o reemplaza si el texto estaba vacío) y el cursor queda al principio de lo agregado
+            b = tv.get_buffer(); plantilla = leer_plantilla()
             actual = b.get_text(b.get_start_iter(), b.get_end_iter(), True)
             if not actual.strip():
                 b.set_text(plantilla); ini = b.get_start_iter()
@@ -665,8 +681,8 @@ def main():
                 b.insert(fin, ('' if actual.endswith('\n') else '\n') + plantilla)
                 ini = b.get_iter_at_offset(len(actual) + (0 if actual.endswith('\n') else 1))
             b.place_cursor(ini)
-            self.txt.grab_focus()
-            GLib.idle_add(lambda: (self.txt.scroll_to_iter(b.get_iter_at_mark(b.get_insert()), 0.1, True, 0, 0.1), False)[1])
+            tv.grab_focus()
+            GLib.idle_add(lambda: (tv.scroll_to_iter(b.get_iter_at_mark(b.get_insert()), 0.1, True, 0, 0.1), False)[1])
 
         def cancelar(self, *_):
             self.modo = 'cerrada'; self.txt.set_editable(False)
@@ -839,6 +855,11 @@ def main():
             d.destroy(); return res
 
         def nueva(self, *_):
+            self.creando = True; self.refrescar_cabecera()
+            try: self._nueva()
+            finally: self.creando = False; self.refrescar_cabecera()
+
+        def _nueva(self):
             elegida = self.sel   # lo que está seleccionado ahora: se vuelve a seleccionar pase lo que pase
             base = ''
             if elegida: base = (elegida if store.es_carpeta(elegida) else elegida.rsplit('/', 1)[0] if '/' in elegida else '')
@@ -864,7 +885,9 @@ def main():
                 k = self.configurar_generador(d)
                 if k:
                     b = tv.get_buffer(); b.delete(b.get_start_iter(), b.get_iter_at_line(1) if b.get_line_count() > 1 else b.get_end_iter()); b.insert(b.get_start_iter(), k + '\n')
-            a.add(boton(icono('dialog-password'), 'Generar clave…  (elegís longitud, mayúsculas, números, especiales…)', generar))
+            fila = Gtk.Box(spacing=6); a.add(fila)
+            fila.pack_start(boton(icono('dialog-password'), 'Generar clave', generar, 'Abre el generador y pone la clave como primera línea'), True, True, 0)
+            fila.pack_start(boton(icono('insert-text', 'format-justify-left', 'document-new'), 'Insertar formato', lambda *_: self.insertar_plantilla(tv), 'Agrega el formato sugerido al final del texto'), True, True, 0)
             d.set_default_response(Gtk.ResponseType.OK); d.show_all(); e.grab_focus()
             primera = plantilla.split('\n', 1)[0]
             def salir():
@@ -922,9 +945,9 @@ def main():
             d.destroy()
 
         def sincronizar(self, *_):
-            self.estado('Sincronizando…'); self.b_sync.set_sensitive(False)
+            self.sincronizando = True; self.estado('Sincronizando…')
             def listo(r):
-                self.b_sync.set_sensitive(True)
+                self.sincronizando = False; self.refrescar_cabecera()
                 if isinstance(r, Exception): self.estado(str(r)); return
                 ok, texto = r; self.recargar(); self.estado()
                 self.msg(texto, Gtk.MessageType.INFO if ok else Gtk.MessageType.ERROR)

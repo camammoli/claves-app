@@ -15,7 +15,7 @@ Claves es una ventana para usar tu almacén de claves de `pass` sin escribir com
 - Si te equivocás con la frase de GPG, la ventana de la frase la pide de nuevo unas pocas veces y después Claves muestra el aviso «No se pudo leer». No insiste: tocá «Mostrar» cuando quieras reintentar.
 
 ## Editar una entrada
-- **Editar** habilita el texto. Mientras editás solo hay cuatro botones: **Generar clave**, **Insertar formato**, **Guardar** y **Cancelar**.
+- **Editar** habilita el texto. Mientras editás (o creás una entrada nueva) solo están disponibles cuatro botones: **Generar clave**, **Insertar formato**, **Guardar** (**Crear** en una entrada nueva) y **Cancelar**. Los botones generales de arriba (Nueva, Recargar, Sincronizar, Copia de seguridad, Restaurar, Formato, Ayuda y Acerca de) quedan deshabilitados hasta que termines; F1 tampoco abre la ayuda.
 - **Generar clave** abre el generador y pone la clave elegida como primera línea (reemplaza la que había).
 - **Insertar formato** agrega la plantilla (ver «Formato») al final del texto, sin preguntar, y deja el cursor al principio de lo agregado; si el texto está vacío, la pone entera.
 - **Guardar** cifra, escribe y vuelve a leer la entrada para comprobar que quedó igual. Si la entrada cambió en el disco mientras la editabas (otra ventana, otra computadora, sincronización) o ya no existe, **no guarda** para no pisar nada; tu texto sigue en pantalla para que lo copies.
@@ -29,7 +29,8 @@ Claves es una ventana para usar tu almacén de claves de `pass` sin escribir com
 - Debajo siempre dice «Se va a crear en: …» con la ruta completa. Si no hay carpeta, te pregunta antes de crearla suelta en la raíz.
 - El texto parte del **Formato** (ver más abajo). Si dejás la primera línea sin cambiar, te avisa antes de guardar.
 - **Generar clave…** abre el generador y reemplaza la primera línea.
-- Si estás editando otra entrada y usás Nueva, al terminar seguís editando la anterior.
+- Mientras creás una entrada, el resto de la ventana está bloqueado; lo mismo al editar: primero terminá (Guardar/Crear) o cancelá.
+- El formulario tiene **Generar clave**, **Insertar formato** (agrega la plantilla al final), **Cancelar** y **Crear**.
 
 ## Generador de claves
 - **Longitud total**: de 4 a 256 caracteres.
