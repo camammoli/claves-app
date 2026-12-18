@@ -2,6 +2,9 @@
 
 Ideas pedidas para más adelante (no hechas):
 
+- [ ] **Documentación: instalar y preparar GPG** (pedido 18/12): crear la llave (`gpg --full-generate-key`), elegir frase, `pass init`, copia de seguridad de la llave (y papel), usar `pass` por primera vez, qué hacer si se pierde la frase.
+- [ ] **Documentación: habilitar GitHub para sincronizar** (pedido 18/12): repo PRIVADO, llave SSH, `pass git init`/remoto, primer push, qué se sube (solo archivos cifrados) y cómo usar el botón Sincronizar; advertencia de nunca usar un repo público.
+
 - [ ] **App bilingüe / multilingüe** (pedido 18/12): empezar por español + inglés (gettext, cadenas fuera del código, idioma automático según el sistema y elegible en Configuración); después otros idiomas. Va despacio.
 - [ ] Video corto (5 min) para el canal de YouTube mostrando el cuaderno impreso.
 - [ ] Página del proyecto en mammoli.ar con capturas.
