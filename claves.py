@@ -9,7 +9,7 @@ Uso:  claves.py [--store RUTA]      (por defecto PASSWORD_STORE_DIR o ~/.passwor
 import hashlib, os, secrets, shutil, string, subprocess, sys, tarfile, tempfile, threading, time
 from pathlib import Path
 
-VERSION = '0.3.7'
+VERSION = '0.3.8'
 FECHA_VERSION = '18/12/2026'
 CLIP_SEGUNDOS = 45          # valor de fábrica; se puede cambiar desde la ventana (opciones.json)
 CLIP_MIN, CLIP_MAX = 5, 600
@@ -424,6 +424,13 @@ El botón **Configuración** (arriba) tiene dos opciones, que se recuerdan para 
 - Mientras creás una entrada, el resto de la ventana está bloqueado; lo mismo al editar: primero terminá (Guardar/Crear) o cancelá.
 - El formulario tiene **Generar clave**, **Insertar formato** (agrega la plantilla al final), **Cancelar** y **Crear**.
 
+## Crear una carpeta (botón Nueva carpeta)
+- Está arriba, al lado de **Nueva**. Abre un formulario con **Dentro de** (la carpeta donde va a colgar) y **Nombre**.
+- **Dentro de** arranca en la carpeta que tengas elegida; si tenías una entrada elegida, en la carpeta de esa entrada; si no había nada elegido, en la raíz. Podés elegir otra de la lista o la raíz.
+- El nombre puede llevar subcarpetas, por ejemplo «Bancos/Galicia».
+- Debajo siempre dice «Se va a crear en: …» con la ruta completa.
+- Al crearla queda elegida en la lista. (Una carpeta vacía existe en tu disco, pero git la registra recién cuando tiene alguna entrada adentro.)
+
 ## Generador de claves
 - **Longitud total**: de 4 a 256 caracteres.
 - **Mayúsculas, minúsculas, números, especiales**: tildá los tipos que querés y, para cada uno, el **mínimo** de caracteres de ese tipo. El resto se completa al azar con los tipos activados.
@@ -538,6 +545,7 @@ def main():
             self.cab = []; self.creando = False; self.sincronizando = False
             def cabeza(b, fin=False): self.cab.append(b); (hb.pack_end if fin else hb.pack_start)(b); return b
             cabeza(boton(icono('list-add', 'document-new'), 'Nueva', self.nueva, 'Crear una entrada nueva'))
+            cabeza(boton(icono('folder-new', 'list-add'), 'Nueva carpeta', self.nueva_carpeta, 'Crear una carpeta nueva dentro de la elegida (o en la raíz)'))
             cabeza(boton(icono('view-refresh'), 'Recargar', lambda *_: self.recargar(True), 'Volver a leer el disco'))
             self.b_sync = boton(icono('emblem-synchronizing', 'network-transmit-receive', 'view-refresh'), 'Sincronizar', self.sincronizar, 'Traer y subir cambios (git)')
             cabeza(self.b_sync)
@@ -959,6 +967,50 @@ def main():
                 break
             d.destroy(); return res
 
+        def nueva_carpeta(self, *_):
+            """Botón «Nueva carpeta»: cuelga de la carpeta elegida (si hay una entrada elegida, de su carpeta) o de la raíz."""
+            self.creando = True; self.refrescar_cabecera()
+            try: self._nueva_carpeta()
+            finally: self.creando = False; self.refrescar_cabecera()
+
+        def _nueva_carpeta(self):
+            elegida = self.sel
+            base = ''
+            if elegida: base = (elegida if store.es_carpeta(elegida) else elegida.rsplit('/', 1)[0] if '/' in elegida else '')
+            d = Gtk.Dialog(title='Nueva carpeta', transient_for=self, modal=True); d.set_default_size(480, 200)
+            d.add_buttons('Cancelar', Gtk.ResponseType.CANCEL, 'Crear', Gtk.ResponseType.OK)
+            a = d.get_content_area(); a.set_spacing(6); a.set_border_width(10)
+            carpetas = [''] + [r for r, c in store.arbol() if c]
+            cb = Gtk.ComboBoxText()
+            for c in carpetas: cb.append_text(c or '(raíz del almacén, sin carpeta)')
+            cb.set_active(carpetas.index(base) if base in carpetas else 0)
+            e = Gtk.Entry(placeholder_text='nombre de la carpeta nueva, por ejemplo Bancos (también acepta subcarpetas: Bancos/Galicia)', activates_default=True)
+            donde = Gtk.Label(xalign=0); donde.set_line_wrap(True)
+            def actualizar(*_):
+                c = carpetas[cb.get_active()]; n = e.get_text().strip().strip('/')
+                donde.set_markup('Se va a crear en: <b>%s</b>' % GLib.markup_escape_text(((c + '/') if c else '') + (n or '…')))
+            cb.connect('changed', actualizar); e.connect('changed', actualizar); actualizar()
+            a.add(Gtk.Label(label='Dentro de', xalign=0)); a.add(cb)
+            a.add(Gtk.Label(label='Nombre', xalign=0)); a.add(e); a.add(donde)
+            d.set_default_response(Gtk.ResponseType.OK); d.show_all(); e.grab_focus()
+            ruta = None
+            while True:
+                r = d.run()
+                if r != Gtk.ResponseType.OK: break
+                c = carpetas[cb.get_active()]; n = e.get_text().strip().strip('/')
+                if not n: self.msg('Poné un nombre para la carpeta.', Gtk.MessageType.WARNING); continue
+                destino = (c + '/' if c else '') + n
+                ok, err = store.crear_carpeta(destino)
+                if not ok: self.msg(err, Gtk.MessageType.WARNING); continue
+                ruta = destino; break
+            d.destroy()
+            if ruta is None:
+                if elegida: self.re_seleccionar(elegida)
+                return
+            self.recargar(True); self.re_seleccionar(ruta)
+            self.sel = ruta; self.modo = 'nada'; self.mtime = None; self.txt.get_buffer().set_text(''); self.txt.set_editable(False)
+            self.estado('Carpeta «%s» creada.' % ruta)
+
         def nueva(self, *_):
             self.creando = True; self.refrescar_cabecera()
             try: self._nueva()
@@ -1120,7 +1172,7 @@ def main():
                            f'Python {sys.version.split()[0]} · GTK {Gtk.get_major_version()}.{Gtk.get_minor_version()}.{Gtk.get_micro_version()}\n'
                            f'Formato guardado en: {dir_config() / "plantilla.txt"}')
             d.set_authors(['Carlos Mammoli (idea, pedidos y pruebas)', 'Hecho con Claude (Anthropic)'])
-            d.add_credit_section('Beta tester', ['Eliana'])
+            d.add_credit_section('Beta tester', ['Eliana Noelia Gómez'])
             d.set_copyright('© 2026 Carlos Mammoli — MG Digital'); d.set_license_type(Gtk.License.MIT_X11)
             d.set_website('https://github.com/camammoli/claves-app'); d.set_website_label('github.com/camammoli/claves-app')
             try: d.set_logo(GdkPixbuf.Pixbuf.new_from_file_at_size(str(AQUI / 'claves.png'), 96, 96))

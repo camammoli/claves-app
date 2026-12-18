@@ -46,4 +46,4 @@ La ventana se probó a mano con un almacén de prueba.
 - [PENDIENTES.md](PENDIENTES.md) — ideas para más adelante.
 
 ## Licencia y autoría
-MIT (ver [LICENSE](LICENSE)). Idea, pedidos y pruebas: Carlos Mammoli. Programada con ayuda de Claude (Anthropic). Beta tester: Eliana.
+MIT (ver [LICENSE](LICENSE)). Idea, pedidos y pruebas: Carlos Mammoli. Programada con ayuda de Claude (Anthropic). Beta tester: Eliana Noelia Gómez.

@@ -39,6 +39,13 @@ El botón **Configuración** (arriba) tiene dos opciones, que se recuerdan para 
 - Mientras creás una entrada, el resto de la ventana está bloqueado; lo mismo al editar: primero terminá (Guardar/Crear) o cancelá.
 - El formulario tiene **Generar clave**, **Insertar formato** (agrega la plantilla al final), **Cancelar** y **Crear**.
 
+## Crear una carpeta (botón Nueva carpeta)
+- Está arriba, al lado de **Nueva**. Abre un formulario con **Dentro de** (la carpeta donde va a colgar) y **Nombre**.
+- **Dentro de** arranca en la carpeta que tengas elegida; si tenías una entrada elegida, en la carpeta de esa entrada; si no había nada elegido, en la raíz. Podés elegir otra de la lista o la raíz.
+- El nombre puede llevar subcarpetas, por ejemplo «Bancos/Galicia».
+- Debajo siempre dice «Se va a crear en: …» con la ruta completa.
+- Al crearla queda elegida en la lista. (Una carpeta vacía existe en tu disco, pero git la registra recién cuando tiene alguna entrada adentro.)
+
 ## Generador de claves
 - **Longitud total**: de 4 a 256 caracteres.
 - **Mayúsculas, minúsculas, números, especiales**: tildá los tipos que querés y, para cada uno, el **mínimo** de caracteres de ese tipo. El resto se completa al azar con los tipos activados.

@@ -1,5 +1,9 @@
 # Historial de cambios
 
+## 0.3.8 — 18/12/2026
+- Botón **Nueva carpeta** (arriba, junto a Nueva): crea una carpeta que cuelga de la carpeta elegida (o de la carpeta de la entrada elegida) o de la raíz, con selector de «Dentro de» y vista previa de la ruta. Queda elegida al crearla.
+- Créditos: Eliana Noelia Gómez, beta tester (ventana «Acerca de» y README).
+
 ## 0.3.7 — 18/12/2026
 - Botón **Configuración** (arriba) con dos opciones que se recuerdan (`~/.config/claves/opciones.json`):
   - **Borrar lo copiado a los … s** (portapapeles): pasó del cuadrito de la barra inferior a Configuración.
