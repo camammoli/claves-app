@@ -1,5 +1,8 @@
 # Historial de cambios
 
+## 0.3.1 — 17/12/2026
+- **Botón Ayuda** (y tecla F1) con la ayuda completa dentro de la app: uso, edición, generador, medidor, mover, copias, sincronización, preguntas frecuentes y seguridad. El mismo texto está en [AYUDA.md](AYUDA.md).
+
 ## 0.3.0 — 17/12/2026
 - **Generador de claves configurable** (longitud, mínimos de mayúsculas/minúsculas/números/especiales, especiales permitidos, evitar caracteres que se confunden), con botón **Otra**, **medidor de fortaleza** (bits de entropía) y **tiempo medio de fuerza bruta** estimado. Se recuerda la última configuración. Disponible al crear y al editar. Ventana de tamaño fijo.
 - **Nueva entrada**: selector de carpeta (preseleccionada la de lo elegido), línea «Se va a crear en: …», aviso si va a la raíz, formulario modal. Crear una entrada mientras se edita otra no saca de la edición.

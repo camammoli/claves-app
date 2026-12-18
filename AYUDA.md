@@ -1,0 +1,86 @@
+# Claves — ayuda
+
+Claves es una ventana para usar tu almacén de claves de `pass` sin escribir comandos. Todo lo que hace lo hace el programa `pass` (cifrado con GPG) y `git`; Claves no guarda claves en ningún otro lugar ni tiene cifrado propio. Tecla F1 = esta ayuda.
+
+## Empezar
+- A la izquierda está la lista de carpetas y entradas. Un clic en una entrada muestra su contenido a la derecha (si tu llave GPG necesita la frase, aparece la ventana para escribirla).
+- La primera línea de cada entrada es la clave; el resto es libre (usuario, fecha, comentarios, direcciones, etc.).
+- El cuadro «Buscar» filtra por nombre de entrada, no por el contenido (el contenido está cifrado y solo se lee entrada por entrada).
+- Abajo a la izquierda se ve cuántas entradas tiene el almacén.
+- La lista siempre se lee del disco: al abrir, al volver a la ventana, y después de cada acción. Si cambiaste algo desde otro programa o desde otra computadora, aparece solo (o tocá «Recargar»).
+
+## Ver y copiar una clave
+- **Copiar clave**: copia solo la primera línea al portapapeles y la borra sola a los 45 segundos (si no copiaste otra cosa mientras tanto).
+- **Mostrar**: vuelve a leer la entrada. Sirve cuando un clic no pudo descifrar (por ejemplo, si cancelaste la ventana de la frase).
+- Si te equivocás con la frase de GPG, la ventana de la frase la pide de nuevo unas pocas veces y después Claves muestra el aviso «No se pudo leer». No insiste: tocá «Mostrar» cuando quieras reintentar.
+
+## Editar una entrada
+- **Editar** habilita el texto. Mientras editás solo hay tres botones: **Generar clave**, **Guardar** y **Cancelar**.
+- **Generar clave** abre el generador y pone la clave elegida como primera línea (reemplaza la que había).
+- **Guardar** cifra, escribe y vuelve a leer la entrada para comprobar que quedó igual. Si la entrada cambió en el disco mientras la editabas (otra ventana, otra computadora, sincronización) o ya no existe, **no guarda** para no pisar nada; tu texto sigue en pantalla para que lo copies.
+- Si tardaste mucho y venció la sesión de GPG: guardar funciona igual (cifrar no pide frase); para comprobar, GPG puede pedirte la frase otra vez. Si la cancelás, el texto igual quedó guardado y Claves te avisa que no pudo comprobarlo; abrila de nuevo y confirmá.
+- **Cancelar** descarta los cambios. Si elegís otra entrada en la lista mientras editás, te pregunta si querés descartar.
+
+## Crear una entrada (botón Nueva)
+- Es un formulario que bloquea el resto de la ventana hasta que lo cerrás.
+- **Carpeta**: arranca en la carpeta de lo que tenías elegido (si era una entrada, su carpeta). Podés elegir otra de la lista, o la raíz.
+- **Nombre**: el de la entrada. Podés escribir subcarpetas, por ejemplo «Banco/Galicia».
+- Debajo siempre dice «Se va a crear en: …» con la ruta completa. Si no hay carpeta, te pregunta antes de crearla suelta en la raíz.
+- El texto parte del **Formato** (ver más abajo). Si dejás la primera línea sin cambiar, te avisa antes de guardar.
+- **Generar clave…** abre el generador y reemplaza la primera línea.
+- Si estás editando otra entrada y usás Nueva, al terminar seguís editando la anterior.
+
+## Generador de claves
+- **Longitud total**: de 4 a 256 caracteres.
+- **Mayúsculas, minúsculas, números, especiales**: tildá los tipos que querés y, para cada uno, el **mínimo** de caracteres de ese tipo. El resto se completa al azar con los tipos activados.
+- **Especiales permitidos**: la lista de símbolos que puede usar (editable). Algunos sitios no aceptan ciertos símbolos: sacalos de acá.
+- **Evitar caracteres que se confunden**: quita O, 0, o, I, l, 1, |, comillas. Útil si vas a leer o tipear la clave a mano.
+- **Otra**: genera otra clave con los mismos parámetros. También se genera una nueva sola cada vez que cambiás algo.
+- **Generar** usa exactamente la clave que ves en la vista previa. **Valores originales** restablece la configuración. Tu última configuración se recuerda.
+- Si la configuración es imposible (por ejemplo, mínimos que suman más que la longitud) lo avisa en rojo.
+- Se usa un generador aleatorio seguro del sistema (módulo `secrets` de Python).
+
+## Medidor de fortaleza
+- **Entropía (bits)**: mide cuántas combinaciones posibles tiene una clave generada al azar: longitud × log2(cantidad de caracteres posibles). Cada bit de más duplica el trabajo de quien intente adivinarla. 40 bits ≈ 1,1 billones de combinaciones.
+- La barra y la palabra: menos de 40 bits muy débil · 40–60 débil · 60–80 aceptable · 80–100 fuerte · más de 100 muy fuerte.
+- **Tiempo medio de fuerza bruta**: lo que tardaría en promedio (la mitad de las combinaciones) alguien que prueba todas, suponiendo 10.000 millones de intentos por segundo. Es una cuenta de aritmética, no hay ninguna computadora probando nada.
+- Ese supuesto es muy exigente (equivale a una placa de video potente contra un sitio con protección débil). Contra sitios con buena protección, o contra tu propio almacén (cuya frase GPG se procesa con muchas repeticiones), harían falta muchísimos más años.
+- Solo vale para claves generadas al azar. Una clave inventada por una persona («Galicia2024!») es mucho más débil de lo que cuentan sus caracteres. Por eso conviene usar el generador.
+
+## Mover / renombrar
+- Elegí una entrada o carpeta y tocá **Mover / renombrar**.
+- **Nombre**: cambialo para renombrar (sin «/»).
+- **Carpeta de destino**: elegila en el árbol (arranca en la carpeta actual). Al mover una carpeta no se ofrecen ella misma ni sus subcarpetas.
+- **Crear carpeta…**: crea una carpeta nueva dentro de la que tengas elegida y la deja seleccionada. (Una carpeta vacía existe en tu disco, pero git la registra recién cuando tiene alguna entrada adentro.)
+- «Quedará en: …» muestra el resultado final. Si ya existe algo con ese nombre en el destino, no mueve.
+- Mover una carpeta con `pass mv` vuelve a cifrar las entradas para la llave de la carpeta de destino (por ejemplo, si una carpeta compartida usa otra llave). Después comprueba que el origen desapareció y el destino existe.
+
+## Borrar
+- **Borrar** pide confirmación e indica cuántas entradas se pierden si es una carpeta. Solo se recupera desde una copia de seguridad o desde el historial de git del almacén.
+
+## Formato (plantilla)
+- El botón **Formato** edita el texto que se sugiere al crear una entrada (por defecto: clave / password, usuario, # fecha, # comentarios). Cada persona tiene el suyo.
+- **Volver al original** restablece la plantilla de fábrica. No puede quedar vacía.
+- Se guarda en ~/.config/claves/plantilla.txt.
+
+## Copia de seguridad y Restaurar
+- **Copia de seguridad** pregunta dónde guardar y crea un archivo .tar.gz con todo el almacén (entradas cifradas, .gpg-id e historial git). Después lo abre y verifica que tenga las mismas entradas.
+- La copia sigue cifrada: sirve solo con tu llave GPG. Aun así, guardala en un lugar seguro (otro disco, pendrive) y no la subas a servicios públicos.
+- **Restaurar** pregunta de dónde leer, revisa el archivo (rechaza rutas raras o enlaces peligrosos) y te muestra cuántas entradas tiene la copia contra las que tenés. Tu almacén actual **no se borra**: queda al lado con el nombre «…antes_de_restaurar_fecha», por si querés volver atrás.
+- Conviene hacer una copia antes de cambios grandes (mover muchas entradas, restaurar, borrar carpetas).
+
+## Sincronizar
+- Solo está disponible si el almacén tiene un repositorio remoto de git. Hace `git pull --rebase` y `git push`. Si hay un conflicto lo informa y no toca nada más.
+- Los cambios hechos con Claves se guardan en el historial de git del almacén (lo hace `pass`).
+
+## Preguntas frecuentes
+- **¿Por qué me pide la frase de GPG?** Porque el agente de GPG olvida la frase después de un rato (configurable en gpg-agent). Es de GPG, no de Claves.
+- **Dice «esta entrada cambió en el disco…»**: alguien o algo la modificó después de que la abriste. Copiá tu texto, tocá «Recargar», abrila de nuevo y volvé a aplicar tu cambio.
+- **No encuentro «Sincronizar» activo**: tu almacén no tiene remoto de git configurado.
+- **¿Dónde se guardan mis ajustes?** En ~/.config/claves/ (plantilla.txt y generador.json). No contienen claves.
+- **Probar sin riesgo**: `python3 claves.py --store RUTA` usa otro almacén (por ejemplo una copia) en lugar del real.
+
+## Seguridad
+- Las claves viven solo en tu almacén de `pass`, cifradas con GPG. Claves las descifra únicamente cuando mirás una entrada.
+- El texto descifrado está en pantalla mientras la entrada esté abierta; cerrá la ventana o elegí otra entrada al terminar.
+- Sin garantía: hacé una copia de seguridad antes de usarla por primera vez con tu almacén real.

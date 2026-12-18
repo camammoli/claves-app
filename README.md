@@ -14,7 +14,7 @@ La clave se copia al portapapeles y se borra a los 45 segundos.
 - **Generador de claves** configurable, con medidor de fortaleza y tiempo estimado de fuerza bruta.
 - **Formato**: plantilla editable que se sugiere en las entradas nuevas.
 - **Copia de seguridad** (`.tar.gz` verificado) y **Restaurar** (valida el archivo; nunca borra lo actual, lo deja al lado).
-- **Sincronizar** (`git pull --rebase` + `git push`, si el almacén tiene remoto) y **Acerca de**.
+- **Sincronizar** (`git pull --rebase` + `git push`, si el almacén tiene remoto) **Ayuda** (F1) y **Acerca de**.
 
 ## Instalar (Debian/Ubuntu)
     sudo apt install pass git python3-gi gir1.2-gtk-3.0
@@ -41,6 +41,7 @@ La ventana se probó a mano con un almacén de prueba.
 - Sin garantía. Hacé una copia de seguridad antes de usarla por primera vez con tu almacén real.
 
 ## Documentación
+- [AYUDA.md](AYUDA.md) — la ayuda completa (la misma que muestra el botón **Ayuda** / tecla F1).
 - [CHANGELOG.md](CHANGELOG.md) — historial de versiones.
 - [PENDIENTES.md](PENDIENTES.md) — ideas para más adelante.
 
