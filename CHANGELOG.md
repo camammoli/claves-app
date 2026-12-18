@@ -1,5 +1,8 @@
 # Historial de cambios
 
+## 0.4.5 — 18/12/2026
+- Preguntas frecuentes: primera entrada sobre el error «Unsupported file … given on commandline» al instalar el .deb (en la Ayuda y en el README).
+
 ## 0.4.4 — 18/12/2026
 - Paquete **.deb** (`packaging/build-deb.sh`; dependencias: pass, gnupg, python3-gi, python3-cairo, GTK 3).
 - README con capturas de pantalla (carpeta `docs/img`) e instrucciones de instalación con el .deb. Se agregó `python3-cairo` a las dependencias (lo usa el cuaderno).
