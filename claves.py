@@ -9,7 +9,7 @@ Uso:  claves.py [--store RUTA]      (por defecto PASSWORD_STORE_DIR o ~/.passwor
 import hashlib, os, secrets, shutil, string, subprocess, sys, tarfile, tempfile, threading, time
 from pathlib import Path
 
-VERSION = '0.4.2'
+VERSION = '0.4.3'
 FECHA_VERSION = '18/12/2026'
 CLIP_SEGUNDOS = 45          # valor de fábrica; se puede cambiar desde la ventana (opciones.json)
 CLIP_MIN, CLIP_MAX = 5, 600
@@ -502,6 +502,20 @@ AYUDA = """
 
 Claves es una ventana para usar tu almacén de claves de `pass` sin escribir comandos. Todo lo que hace lo hace el programa `pass` (cifrado con GPG) y `git`; Claves no guarda claves en ningún otro lugar ni tiene cifrado propio. Tecla F1 = esta ayuda.
 
+## Qué es y qué incluye
+- **Qué es:** una ventana simple para el almacén de `pass`. Nació porque QtPass no refrescaba al mover carpetas (editaba entradas fantasma o no guardaba). Claves lee siempre el disco, verifica cada guardado y no pisa cambios ajenos.
+- **Qué incluye hoy:** ver/copiar clave y usuario, crear/editar/mover/borrar, carpetas nuevas, generador con medidor de fortaleza, formato sugerido, copia de seguridad y restaurar, sincronizar con git, ocultar datos por inactividad, y el **cuaderno impreso**.
+- **Qué NO es:** no tiene criptografía propia (todo lo hace `pass`, GPG y git) y no guarda claves en ningún otro lado.
+- **Proyecto abierto (MIT):** https://github.com/camammoli/claves-app — ahí están el código, las versiones, el historial de cambios y donde se avisan errores o ideas. También hay un botón «Ver en GitHub» abajo, en esta ventana.
+
+## Por qué existe el cuaderno impreso
+- Un almacén cifrado es seguro, pero depende de tres cosas a la vez: la llave GPG, su frase y que el disco (o el repositorio) siga existiendo. Si falla una sola, **todas las claves se pierden juntas**.
+- Una copia en papel no depende de nada de eso: no necesita energía, ni programa, ni llave. Se lee con los ojos.
+- Pasó en la vida real: en esta familia, el cuaderno impreso permitió **recuperar un montón de claves que se daban por perdidas**; sin él casi no habría quedado ninguna, y muchas se recuperaron copiándolas a mano desde el papel.
+- Cubre lo que no cubre la copia de seguridad digital: disco roto, llave o frase perdida, compu robada, ransomware, olvido o fallecimiento (alguien de confianza puede leerlo y usarlo).
+- El precio: el papel tiene las claves en claro. Por eso: guardarlo bajo llave (caja fuerte, cajón con llave), no dejarlo a la vista, y destruirlo (trituradora) cuando lo reemplaces por uno nuevo.
+- Mantenerlo al día: reimprimirlo cada tres meses (la ventana del cuaderno te avisa cuando pasaron más de 90 días) y siempre después de cambios importantes.
+
 ## Empezar
 - A la izquierda está la lista de carpetas y entradas. Un clic en una entrada muestra su contenido a la derecha (si tu llave GPG necesita la frase, aparece la ventana para escribirla).
 - La primera línea de cada entrada es la clave; el resto es libre (usuario, fecha, comentarios, direcciones, etc.).
@@ -540,6 +554,15 @@ El botón **Configuración** (arriba) tiene dos opciones, que se recuerdan para 
 - El formulario tiene **Generar clave**, **Insertar formato** (agrega la plantilla al final), **Cancelar** y **Crear**.
 
 ## Cuaderno impreso (botón Cuaderno)
+**Cómo usarlo, paso a paso**
+1. Tocá **Cuaderno** (arriba a la derecha).
+2. Marcá las carpetas que querés (podés **Marcar todas** o **Desmarcar todas**). Si es un cuaderno personal, elegí solo las tuyas; si es para la familia, la carpeta compartida.
+3. Elegí el **papel**: A5 (tipo cuaderno) o A4. Marcá **Formato compacto** si querés ahorrar hojas (letra chica, dos columnas). Decidí si querés **Portada**, **Índice** y el renglón de **Notas**.
+4. Tocá **Armar PDF**. Si GPG pide la frase, escribila. Esperá a que termine de leer.
+5. En «Cuaderno listo»: **Abrir para imprimir** (se abre en el visor de PDF; imprimí desde ahí, incluso varias páginas por hoja) o **Guardar PDF…** (para imprimirlo desde otra computadora).
+6. Guardá el papel bajo llave. Si guardaste el PDF, borralo y vaciá la papelera cuando termines.
+
+**Detalles**
 - Arma un **PDF para imprimir** con tus claves, pensado como respaldo en papel que no depende de GPG, del disco ni de ningún programa.
 - Elegís qué carpetas incluir (todas por defecto), el papel (**A5** para cuaderno o **A4**) y si querés el renglón «Notas» en cada entrada.
 - Tiene portada y **índice con número de página** (los dos se pueden quitar con sus casillas), fecha y versión al pie de cada hoja, letra monoespaciada grande que distingue 0/O y 1/l/I, la clave (primera línea) en negrita y un renglón para anotar cambios a mano.
@@ -612,6 +635,21 @@ El botón **Configuración** (arriba) tiene dos opciones, que se recuerdan para 
 - Las claves viven solo en tu almacén de `pass`, cifradas con GPG. Claves las descifra únicamente cuando mirás una entrada.
 - El texto descifrado está en pantalla mientras la entrada esté abierta; cerrá la ventana o elegí otra entrada al terminar.
 - Sin garantía: hacé una copia de seguridad antes de usarla por primera vez con tu almacén real.
+
+## Hacia dónde va (roadmap)
+Ideas anotadas, todavía sin hacer (el orden puede cambiar):
+- **Exportar a texto plano** para migrar a otro sistema: por defecto cifrado con otra frase; también CSV (Bitwarden, KeePass, navegador) y texto legible, estos con confirmación y aviso de borrar el archivo después.
+- **Recordatorio automático** dentro de la app para reimprimir el cuaderno cada tres meses.
+- **Imprimir directo** desde la app (hoy se guarda el PDF o se abre en el visor).
+- **Respaldo en papel de la llave GPG** (paperkey o código QR): el cuaderno cubre las claves, pero no la llave; sin llave y sin frase, el almacén no se abre.
+- Menú del botón secundario en la lista, arrastrar entradas a una carpeta y mover varias a la vez.
+- Probar con más usuarios, almacenes y distintos pinentry.
+La lista viva está en PENDIENTES.md del proyecto.
+
+## Proyecto, código y contacto
+- Código, versiones y errores: https://github.com/camammoli/claves-app
+- Licencia MIT: se puede usar, copiar y modificar libremente.
+- Idea, pedidos y pruebas: Carlos Mammoli. Programada con ayuda de Claude (Anthropic). Beta tester: Eliana Noelia Gómez.
 """
 
 # ───────────────────────── ventana (GTK3) ─────────────────────────
@@ -1364,7 +1402,7 @@ def main():
         def ayuda(self, *_):
             d = Gtk.Dialog(title='Ayuda — Claves', transient_for=self, modal=True)
             d.set_default_size(760, 640)
-            d.add_button('Cerrar', Gtk.ResponseType.CLOSE)
+            d.add_button('Ver en GitHub', 7); d.add_button('Cerrar', Gtk.ResponseType.CLOSE)
             tv = Gtk.TextView(editable=False, cursor_visible=False, wrap_mode=Gtk.WrapMode.WORD, left_margin=14, right_margin=14, top_margin=10, bottom_margin=10, pixels_below_lines=4)
             b = tv.get_buffer()
             h1 = b.create_tag('h1', weight=Pango.Weight.BOLD, scale=1.5, pixels_below_lines=8)
@@ -1378,7 +1416,11 @@ def main():
                 else: b.insert(b.get_end_iter(), linea.replace('**', '').replace('`', '') + '\n')
             sc = Gtk.ScrolledWindow(); sc.set_shadow_type(Gtk.ShadowType.IN); sc.add(tv)
             a = d.get_content_area(); a.set_border_width(8); a.pack_start(sc, True, True, 0)
-            d.show_all(); d.run(); d.destroy()
+            d.show_all()
+            while d.run() == 7:
+                try: subprocess.Popen(['xdg-open', 'https://github.com/camammoli/claves-app'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                except OSError as ex: self.msg(f'No se pudo abrir el navegador: {ex}', Gtk.MessageType.ERROR)
+            d.destroy()
 
         def acerca_de(self, *_):
             v = store.versiones()

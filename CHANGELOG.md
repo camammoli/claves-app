@@ -1,5 +1,9 @@
 # Historial de cambios
 
+## 0.4.3 — 18/12/2026
+- Ayuda (F1): nuevas secciones «Qué es y qué incluye», «Por qué existe el cuaderno impreso» (qué puede salvar una copia en papel), cómo usar el cuaderno paso a paso, «Hacia dónde va (roadmap)» y «Proyecto, código y contacto».
+- Botón **Ver en GitHub** en la ventana de ayuda. README con el enlace al repositorio, el porqué del cuaderno y el roadmap.
+
 ## 0.4.2 — 18/12/2026
 - Cuaderno: **Portada** e **Índice** opcionales (casillas); la numeración de páginas y el índice se ajustan solos.
 

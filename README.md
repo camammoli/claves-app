@@ -8,6 +8,13 @@ verifica releyendo y no pisa si la entrada cambió o ya no existe (el texto qued
 (GPG, recifrado, `mv`, `rm`) y git: la app **no tiene criptografía propia** ni guarda claves en ningún otro lado.
 La clave (o el usuario, que es la segunda línea) se copia al portapapeles y se borra sola a los 45 segundos; el tiempo se elige en Configuración, donde también se puede ocultar el contenido tras un rato sin actividad.
 
+**Repositorio y descargas:** https://github.com/camammoli/claves-app · Licencia MIT.
+
+## Por qué el cuaderno impreso
+Un almacén cifrado depende de la llave GPG, de su frase y de que el disco siga existiendo: si falla una, se pierden todas las claves juntas.
+Una copia en papel no depende de nada de eso. En la práctica (la de esta familia), el cuaderno impreso permitió recuperar un montón de claves
+que se daban por perdidas. El botón **Cuaderno** arma ese PDF (A5/A4, compacto opcional, portada e índice opcionales). Va bajo llave y se destruye al reemplazarlo.
+
 ## Qué hace
 - Árbol de carpetas y entradas; un clic en una entrada la muestra; buscador.
 - Crear (con selector de carpeta), editar, mover/renombrar (árbol de carpetas + «Crear carpeta»), borrar con confirmación.
@@ -48,3 +55,8 @@ La ventana se probó a mano con un almacén de prueba.
 
 ## Licencia y autoría
 MIT (ver [LICENSE](LICENSE)). Idea, pedidos y pruebas: Carlos Mammoli. Programada con ayuda de Claude (Anthropic). Beta tester: Eliana Noelia Gómez.
+
+## Hacia dónde va (roadmap)
+Ver [PENDIENTES.md](PENDIENTES.md). Lo próximo: exportar a texto plano (cifrado por defecto, CSV para otros gestores), recordatorio dentro de la app para reimprimir el cuaderno cada 3 meses,
+impresión directa, respaldo en papel de la llave GPG (paperkey/QR), menú contextual, arrastrar y soltar, mover por lotes.
+¿Una idea o un error? Abrí un *issue* en https://github.com/camammoli/claves-app/issues
