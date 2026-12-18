@@ -1,8 +1,13 @@
 # Historial de cambios
 
+## 0.3.7 — 18/12/2026
+- Botón **Configuración** (arriba) con dos opciones que se recuerdan (`~/.config/claves/opciones.json`):
+  - **Borrar lo copiado a los … s** (portapapeles): pasó del cuadrito de la barra inferior a Configuración.
+  - **Ocultar los datos tras … s** sin tocar teclado ni mouse: deja de mostrar el contenido de la entrada hasta tocar «Mostrar». 0 = desactivado (de fábrica). No actúa mientras se edita o se crea una entrada.
+
 ## 0.3.6 — 18/12/2026
 - Botón **Copiar usuario**: copia la segunda línea de la entrada (avisa si no tiene).
-- Los segundos que lo copiado queda en el portapapeles ahora se eligen en la ventana (cuadro «Borrar a los … s», de 5 a 600, 45 de fábrica) y se recuerdan en `~/.config/claves/opciones.json`.
+- Los segundos que lo copiado queda en el portapapeles se eligen en Configuración (de 5 a 600, 45 de fábrica) y se recuerdan en `~/.config/claves/opciones.json`.
 - Corregido: copiar dos cosas seguidas ya no deja un borrado viejo que vacíe lo nuevo antes de tiempo.
 
 ## 0.3.5 — 17/12/2026
