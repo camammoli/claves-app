@@ -9,9 +9,10 @@ Uso:  claves.py [--store RUTA]      (por defecto PASSWORD_STORE_DIR o ~/.passwor
 import hashlib, os, secrets, shutil, string, subprocess, sys, tarfile, tempfile, threading, time
 from pathlib import Path
 
-VERSION = '0.3.5'
-FECHA_VERSION = '17/12/2026'
-CLIP_SEGUNDOS = 45
+VERSION = '0.3.6'
+FECHA_VERSION = '18/12/2026'
+CLIP_SEGUNDOS = 45          # valor de fábrica; se puede cambiar desde la ventana (opciones.json)
+CLIP_MIN, CLIP_MAX = 5, 600
 AQUI = Path(__file__).resolve().parent
 PLANTILLA_ORIGINAL = 'clave / password\nusuario\n# fecha\n# comentarios\n'
 
@@ -289,6 +290,24 @@ def leer_generador():
     except (OSError, ValueError):
         return dict(GEN_ORIGINAL)
 
+def leer_clip_segundos():
+    import json
+    try:
+        n = int(json.loads((dir_config() / 'opciones.json').read_text(encoding='utf8')).get('clip_segundos', CLIP_SEGUNDOS))
+    except (OSError, ValueError, TypeError, AttributeError):
+        return CLIP_SEGUNDOS
+    return max(CLIP_MIN, min(CLIP_MAX, n))
+
+def guardar_clip_segundos(n):
+    import json
+    d = dir_config(); d.mkdir(parents=True, exist_ok=True)
+    (d / 'opciones.json').write_text(json.dumps({'clip_segundos': int(n)}, indent=1), encoding='utf8')
+
+def linea_de(texto, n):
+    # línea n (0 = clave, 1 = usuario) sin espacios ni saltos sobrantes; '' si no existe
+    l = texto.split('\n')
+    return l[n].strip() if n < len(l) else ''
+
 def guardar_generador(cfg):
     import json
     d = dir_config(); d.mkdir(parents=True, exist_ok=True)
@@ -363,7 +382,9 @@ Claves es una ventana para usar tu almacén de claves de `pass` sin escribir com
 - La lista siempre se lee del disco: al abrir, al volver a la ventana, y después de cada acción. Si cambiaste algo desde otro programa o desde otra computadora, aparece solo (o tocá «Recargar»).
 
 ## Ver y copiar una clave
-- **Copiar clave**: copia solo la primera línea al portapapeles y la borra sola a los 45 segundos (si no copiaste otra cosa mientras tanto).
+- **Copiar clave**: copia solo la primera línea al portapapeles.
+- **Copiar usuario**: copia solo la segunda línea (el usuario).
+- Lo copiado se borra solo del portapapeles pasados unos segundos (si no copiaste otra cosa mientras tanto). El tiempo se elige en el cuadro **Borrar a los … s** que está junto a los botones (de 5 a 600 segundos, 45 de fábrica) y se recuerda para la próxima vez.
 - **Mostrar**: vuelve a leer la entrada. Sirve cuando un clic no pudo descifrar (por ejemplo, si cancelaste la ventana de la frase).
 - Si te equivocás con la frase de GPG, la ventana de la frase la pide de nuevo unas pocas veces y después Claves muestra el aviso «No se pudo leer». No insiste: tocá «Mostrar» cuando quieras reintentar.
 
@@ -538,6 +559,7 @@ def main():
             bot = Gtk.Box(spacing=6); der.pack_start(bot, False, False, 0)
             self.botones = {}
             for k, ic, t, fn in (('copiar', icono('edit-copy'), 'Copiar clave', self.copiar),
+                                 ('copiar_u', icono('avatar-default', 'system-users', 'edit-copy'), 'Copiar usuario', self.copiar_usuario),
                                  ('mostrar', icono('view-reveal-symbolic', 'dialog-password', 'document-properties'), 'Mostrar', self.mostrar),
                                  ('editar', icono('document-edit', 'accessories-text-editor'), 'Editar', self.editar),
                                  ('generar', icono('dialog-password'), 'Generar clave', self.generar_en_edicion),
@@ -547,6 +569,13 @@ def main():
                                  ('mover', icono('go-jump', 'folder-move', 'edit-cut'), 'Mover / renombrar', self.mover),
                                  ('borrar', icono('edit-delete'), 'Borrar', self.borrar)):
                 b = boton(ic, t, fn); bot.pack_start(b, False, False, 0); self.botones[k] = b
+            self.clip_s = leer_clip_segundos(); self.clip_timer = None
+            self.caja_clip = Gtk.Box(spacing=4); bot.pack_end(self.caja_clip, False, False, 0)
+            self.caja_clip.pack_start(Gtk.Label(label='Borrar a los'), False, False, 0)
+            self.spin_clip = Gtk.SpinButton.new_with_range(CLIP_MIN, CLIP_MAX, 5); self.spin_clip.set_value(self.clip_s)
+            self.spin_clip.set_tooltip_text('Segundos que lo copiado queda en el portapapeles antes de borrarse')
+            self.spin_clip.connect('value-changed', self.cambio_clip)
+            self.caja_clip.pack_start(self.spin_clip, False, False, 0); self.caja_clip.pack_start(Gtk.Label(label='s'), False, False, 0)
             self.show_all(); self.estado(); self.recargar()
 
         # --- utilidades de pantalla ---
@@ -584,10 +613,11 @@ def main():
             m, hay = self.modo, self.sel is not None
             self.refrescar_cabecera()
             carpeta = hay and store.es_carpeta(self.sel)
-            vis = {'copiar': m in ('cerrada', 'viendo') and not carpeta, 'mostrar': m == 'cerrada', 'editar': m == 'viendo',
+            vis = {'copiar': m in ('cerrada', 'viendo') and not carpeta, 'copiar_u': m in ('cerrada', 'viendo') and not carpeta, 'mostrar': m == 'cerrada', 'editar': m == 'viendo',
                    'generar': m == 'editando', 'formato_ins': m == 'editando', 'guardar': m == 'editando', 'cancelar': m == 'editando', 'mover': hay and m != 'editando', 'borrar': hay and m != 'editando'}
             for k, b in self.botones.items():
                 b.set_visible(vis[k])
+            self.caja_clip.set_visible(vis['copiar'])
             self.img_t.set_from_icon_name(IC['carpeta'] if carpeta else IC['clave'], Gtk.IconSize.LARGE_TOOLBAR); self.img_t.set_visible(hay)
             self.titulo.set_markup(f'<b>{GLib.markup_escape_text(self.sel)}</b>' + ('   (carpeta)' if carpeta else '') if hay else 'Elegí una entrada de la lista.')
 
@@ -721,15 +751,27 @@ def main():
                 self.aviso.set_markup('<span foreground="#273">✔ Guardado y verificado.</span>')
             en_hilo(lambda: store.guardar(ruta, texto, mt), listo)
 
-        def copiar(self, *_):
+        def cambio_clip(self, spin):
+            self.clip_s = spin.get_value_as_int()
+            try: guardar_clip_segundos(self.clip_s)
+            except OSError: pass
+
+        def copiar(self, *_): self._copiar(0, 'clave')
+        def copiar_usuario(self, *_): self._copiar(1, 'usuario')
+
+        def _copiar(self, n, que):
             def f(out):
-                clave = out.split('\n', 1)[0]
-                cb = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD); cb.set_text(clave, -1); self.clip_valor = clave
                 if self.modo == 'cerrada': self.txt.get_buffer().set_text(out); self.modo = 'viendo'; self.estado()
-                self.aviso.set_markup(f'<span foreground="#273">✔ Copiada. Se borra del portapapeles en {CLIP_SEGUNDOS} s.</span>')
+                valor = linea_de(out, n)
+                if not valor:
+                    self.aviso.set_markup(f'<span foreground="#a33">Esta entrada no tiene {que} (línea {n + 1} vacía).</span>'); return
+                cb = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD); cb.set_text(valor, -1); self.clip_valor = valor
+                if self.clip_timer: GLib.source_remove(self.clip_timer)   # el borrado anterior no debe vaciar lo nuevo
+                seg = self.clip_s
+                self.aviso.set_markup(f'<span foreground="#273">✔ {que.capitalize()} copiado. Se borra del portapapeles en {seg} s.</span>')
                 def limpiar():
-                    cb.request_text(lambda c, t: c.clear() if t == self.clip_valor else None); self.clip_valor = None; return False
-                GLib.timeout_add_seconds(CLIP_SEGUNDOS, limpiar)
+                    cb.request_text(lambda c, t: c.clear() if t == self.clip_valor else None); self.clip_valor = None; self.clip_timer = None; return False
+                self.clip_timer = GLib.timeout_add_seconds(seg, limpiar)
             self.leer(f)
 
         def mover(self, *_):

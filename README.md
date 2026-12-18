@@ -6,7 +6,7 @@ que al mover entradas entre carpetas no refrescaba: dejaba editar entradas que y
 **Cómo evita eso:** no guarda copia del árbol; lee el disco al abrir, al volver a la ventana y después de cada acción. Al guardar,
 verifica releyendo y no pisa si la entrada cambió o ya no existe (el texto queda en pantalla). Todo lo hace el comando `pass`
 (GPG, recifrado, `mv`, `rm`) y git: la app **no tiene criptografía propia** ni guarda claves en ningún otro lado.
-La clave se copia al portapapeles y se borra a los 45 segundos.
+La clave (o el usuario, que es la segunda línea) se copia al portapapeles y se borra sola a los 45 segundos; el tiempo se elige en la ventana.
 
 ## Qué hace
 - Árbol de carpetas y entradas; un clic en una entrada la muestra; buscador.

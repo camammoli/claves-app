@@ -98,5 +98,13 @@ antes = s.contar(); res.append(ok(not s.restaurar(malo('m4.tar.gz', lambda t: ag
 # plantilla
 res.append(ok(claves.leer_plantilla() == claves.PLANTILLA_ORIGINAL, 'plantilla por defecto'))
 claves.guardar_plantilla('clave\nusuario\nnota'); res.append(ok(claves.leer_plantilla().startswith('clave\nusuario'), 'plantilla editable se guarda y se lee'))
+# copiar usuario / segundos configurables
+res.append(ok(claves.linea_de('clave\nusuario: eli \r\nnota', 0) == 'clave' and claves.linea_de('clave\n usuario: eli \nnota', 1) == 'usuario: eli', 'líneas 1 y 2 sin espacios sobrantes'))
+res.append(ok(claves.linea_de('sola', 1) == '' and claves.linea_de('a\n\nc', 1) == '', 'sin segunda línea o vacía -> vacío'))
+res.append(ok(claves.leer_clip_segundos() == claves.CLIP_SEGUNDOS, 'segundos de fábrica'))
+claves.guardar_clip_segundos(90); res.append(ok(claves.leer_clip_segundos() == 90, 'segundos guardados y leídos'))
+claves.guardar_clip_segundos(1); res.append(ok(claves.leer_clip_segundos() == claves.CLIP_MIN, 'mínimo respetado'))
+claves.guardar_clip_segundos(99999); res.append(ok(claves.leer_clip_segundos() == claves.CLIP_MAX, 'máximo respetado'))
+open(os.path.join(claves.dir_config(), 'opciones.json'), 'w').write('basura'); res.append(ok(claves.leer_clip_segundos() == claves.CLIP_SEGUNDOS, 'archivo roto -> valor de fábrica'))
 shutil.rmtree(tmp, ignore_errors=True)
 print('\nTODO OK' if all(res) else '\nHAY FALLAS'); sys.exit(0 if all(res) else 1)

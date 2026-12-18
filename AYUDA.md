@@ -10,7 +10,9 @@ Claves es una ventana para usar tu almacén de claves de `pass` sin escribir com
 - La lista siempre se lee del disco: al abrir, al volver a la ventana, y después de cada acción. Si cambiaste algo desde otro programa o desde otra computadora, aparece solo (o tocá «Recargar»).
 
 ## Ver y copiar una clave
-- **Copiar clave**: copia solo la primera línea al portapapeles y la borra sola a los 45 segundos (si no copiaste otra cosa mientras tanto).
+- **Copiar clave**: copia solo la primera línea al portapapeles.
+- **Copiar usuario**: copia solo la segunda línea (el usuario).
+- Lo copiado se borra solo del portapapeles pasados unos segundos (si no copiaste otra cosa mientras tanto). El tiempo se elige en el cuadro **Borrar a los … s** que está junto a los botones (de 5 a 600 segundos, 45 de fábrica) y se recuerda para la próxima vez.
 - **Mostrar**: vuelve a leer la entrada. Sirve cuando un clic no pudo descifrar (por ejemplo, si cancelaste la ventana de la frase).
 - Si te equivocás con la frase de GPG, la ventana de la frase la pide de nuevo unas pocas veces y después Claves muestra el aviso «No se pudo leer». No insiste: tocá «Mostrar» cuando quieras reintentar.
 

@@ -1,5 +1,10 @@
 # Historial de cambios
 
+## 0.3.6 — 18/12/2026
+- Botón **Copiar usuario**: copia la segunda línea de la entrada (avisa si no tiene).
+- Los segundos que lo copiado queda en el portapapeles ahora se eligen en la ventana (cuadro «Borrar a los … s», de 5 a 600, 45 de fábrica) y se recuerdan en `~/.config/claves/opciones.json`.
+- Corregido: copiar dos cosas seguidas ya no deja un borrado viejo que vacíe lo nuevo antes de tiempo.
+
 ## 0.3.5 — 17/12/2026
 - Créditos: Eliana como beta tester (ventana «Acerca de» y README).
 
