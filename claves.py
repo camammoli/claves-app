@@ -625,7 +625,6 @@ El botón **Configuración** (arriba) tiene dos opciones, que se recuerdan para 
 - Los cambios hechos con Claves se guardan en el historial de git del almacén (lo hace `pass`).
 
 ## Preguntas frecuentes
-- **Al instalar el .deb dice «E: Unsupported file ./claves_0.4.4_all.deb given on commandline»**: `apt` no encontró el archivo o lo que bajaste no es un paquete. Dos causas típicas: (1) el archivo está en otra carpeta (por ejemplo `Descargas`) y vos estás parado en otra: `./` significa «la carpeta donde estoy», así que `su` o `sudo` no lo encuentran; (2) al bajarlo desde el navegador se guardó la página web de GitHub con nombre `.deb` en vez del paquete (si pesa muy poco, o `file archivo.deb` dice «HTML document», es eso). Solución: bajalo desde la terminal y usá la ruta completa: `wget https://github.com/camammoli/claves-app/releases/download/v0.4.4/claves_0.4.4_all.deb`, comprobá que `sha256sum` dé lo que figura en la página del Release, y después `apt install /ruta/completa/claves_0.4.4_all.deb` (como root; dentro de `su` no hace falta `sudo`).
 - **¿Por qué me pide la frase de GPG?** Porque el agente de GPG olvida la frase después de un rato (configurable en gpg-agent). Es de GPG, no de Claves.
 - **Dice «esta entrada cambió en el disco…»**: alguien o algo la modificó después de que la abriste. Copiá tu texto, tocá «Recargar», abrila de nuevo y volvé a aplicar tu cambio.
 - **No encuentro «Sincronizar» activo**: tu almacén no tiene remoto de git configurado.

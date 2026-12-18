@@ -49,18 +49,9 @@ Bajá `claves_<versión>_all.deb` de [Releases](https://github.com/camammoli/cla
 Requiere un almacén ya creado con `pass init` y una llave GPG con agente/pinentry funcionando.
 
 ## Preguntas frecuentes
-**Al instalar el .deb me dice «E: Unsupported file ./claves_0.4.4_all.deb given on commandline».**
-`apt` no encontró el archivo o lo que bajaste no es un paquete. Causas típicas:
-1. El archivo está en otra carpeta (por ejemplo `Descargas`) y estás parado en otra. `./` significa «la carpeta donde estoy», y `su`/`sudo` no cambian de carpeta.
-2. El navegador guardó la **página web** de GitHub con nombre `.deb` en lugar del paquete (pesa muy poco, o `file claves_0.4.4_all.deb` dice «HTML document»).
+**Al instalar el .deb dice «E: Unsupported file … given on commandline».** Casi siempre es que el archivo no está en la carpeta donde estás, o que el navegador guardó la página de GitHub en lugar del paquete. Bajalo con `wget` y usá la ruta completa: la solución paso a paso está en [FAQ.md](FAQ.md).
 
-Solución: bajarlo desde la terminal y usar la ruta completa.
-
-    wget https://github.com/camammoli/claves-app/releases/download/v0.4.4/claves_0.4.4_all.deb
-    sha256sum claves_0.4.4_all.deb      # tiene que coincidir con el del Release
-    su -c "apt install $PWD/claves_0.4.4_all.deb"
-
-Más preguntas frecuentes (GPG, sincronizar, cuaderno): ver [AYUDA.md](AYUDA.md).
+Todas las preguntas (instalación, uso, cuaderno): **[FAQ.md](FAQ.md)**.
 
 ## Pruebas
     python3 tests/test_store.py      # almacén descartable con llave GPG de prueba; NO toca tu almacén real
