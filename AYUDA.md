@@ -72,7 +72,7 @@ Claves es una ventana para usar tu almacén de claves de `pass` sin escribir com
 - Conviene hacer una copia antes de cambios grandes (mover muchas entradas, restaurar, borrar carpetas).
 
 ## Sincronizar
-- Solo está disponible si el almacén tiene un repositorio remoto de git. Hace `git pull --rebase` y `git push`. Si hay un conflicto lo informa y no toca nada más.
+- Solo está disponible si la carpeta del almacén es un repositorio git (`pass git init`) y tiene un remoto configurado; si no, el botón aparece gris (con la razón en el cuadro que sale al pasar el mouse). Hace `git pull --rebase` y `git push`. Si hay un conflicto lo informa y no toca nada más.
 - Los cambios hechos con Claves se guardan en el historial de git del almacén (lo hace `pass`).
 
 ## Preguntas frecuentes

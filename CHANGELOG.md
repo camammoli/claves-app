@@ -1,5 +1,8 @@
 # Historial de cambios
 
+## 0.3.4 — 17/12/2026
+- **Sincronizar** queda gris si la carpeta del almacén no es un repositorio git propio (un repo que la contenga desde más arriba ya no cuenta) o si no tiene remoto; el cuadro al pasar el mouse explica el motivo.
+
 ## 0.3.3 — 17/12/2026
 - Al **editar** o **crear una entrada nueva** solo quedan disponibles Generar clave, Insertar formato, Guardar/Crear y Cancelar; los botones generales de arriba (Nueva, Recargar, Sincronizar, Copia de seguridad, Restaurar, Formato, Ayuda, Acerca de) y F1 se deshabilitan hasta terminar.
 - El formulario de **Nueva entrada** suma el botón **Insertar formato**.

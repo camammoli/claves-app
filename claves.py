@@ -9,7 +9,7 @@ Uso:  claves.py [--store RUTA]      (por defecto PASSWORD_STORE_DIR o ~/.passwor
 import hashlib, os, secrets, shutil, string, subprocess, sys, tarfile, tempfile, threading, time
 from pathlib import Path
 
-VERSION = '0.3.3'
+VERSION = '0.3.4'
 FECHA_VERSION = '17/12/2026'
 CLIP_SEGUNDOS = 45
 AQUI = Path(__file__).resolve().parent
@@ -97,7 +97,19 @@ class Store:
         except OSError:
             return None
 
+    def hay_git(self):
+        """¿La carpeta del almacén es ELLA MISMA un repositorio git? (no vale uno que la contenga desde más arriba)"""
+        if not (self.root / '.git').exists():
+            return False
+        rc, out = self.git(['rev-parse', '--show-toplevel'])
+        try:
+            return rc == 0 and Path(out.strip()).resolve() == self.root.resolve()
+        except OSError:
+            return False
+
     def hay_remoto(self):
+        if not self.hay_git():
+            return False
         rc, out = self.git(['remote'])
         return rc == 0 and bool(out.strip())
 
@@ -170,6 +182,8 @@ class Store:
         return sum(1 for p, c in self.arbol() if not c and (not ruta or p == ruta or p.startswith(ruta + '/')))
 
     def sincronizar(self):
+        if not self.hay_git():
+            return False, 'Este almacén no usa git: no hay nada para sincronizar.'
         if not self.hay_remoto():
             return False, 'Este almacén no tiene un repositorio remoto configurado.'
         rc, out = self.git(['pull', '--rebase'])
@@ -411,7 +425,7 @@ Claves es una ventana para usar tu almacén de claves de `pass` sin escribir com
 - Conviene hacer una copia antes de cambios grandes (mover muchas entradas, restaurar, borrar carpetas).
 
 ## Sincronizar
-- Solo está disponible si el almacén tiene un repositorio remoto de git. Hace `git pull --rebase` y `git push`. Si hay un conflicto lo informa y no toca nada más.
+- Solo está disponible si la carpeta del almacén es un repositorio git (`pass git init`) y tiene un remoto configurado; si no, el botón aparece gris (con la razón en el cuadro que sale al pasar el mouse). Hace `git pull --rebase` y `git push`. Si hay un conflicto lo informa y no toca nada más.
 - Los cambios hechos con Claves se guardan en el historial de git del almacén (lo hace `pass`).
 
 ## Preguntas frecuentes
@@ -559,8 +573,11 @@ def main():
         def refrescar_cabecera(self):
             # al editar o crear, solo valen los botones de edición: los generales quedan deshabilitados
             libre = not self.bloqueado()
+            sync_ok = store.hay_remoto() and not self.sincronizando
             for b in self.cab:
-                b.set_sensitive(libre and (b is not self.b_sync or (store.hay_remoto() and not self.sincronizando)))
+                b.set_sensitive(libre and (b is not self.b_sync or sync_ok))
+            self.b_sync.set_tooltip_text('Traer y subir cambios (git)' if store.hay_remoto() else
+                                         ('Deshabilitado: el almacén no usa git' if not store.hay_git() else 'Deshabilitado: el almacén no tiene repositorio remoto'))
 
         def estado(self, aviso=''):
             self.aviso.set_markup(f'<span foreground="#a33">{GLib.markup_escape_text(aviso)}</span>' if aviso else '')

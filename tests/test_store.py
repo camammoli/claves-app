@@ -57,6 +57,14 @@ res.append(ok((not _ok) and _msg.startswith(claves.SIN_VERIFICAR) and s.existe('
 s.borrar('prueba_sin_frase')
 res.append(ok(s.crear_carpeta('carp_nueva/sub')[0] and s.es_carpeta('carp_nueva/sub') and not s.crear_carpeta('carp_nueva/sub')[0] and not s.crear_carpeta('../x')[0] and not s.crear_carpeta('.oculta')[0], 'crear carpeta: crea, no duplica, rechaza rutas raras'))
 shutil.rmtree(s.root / 'carp_nueva')
+# git: solo vale si la carpeta del almacén es ella misma un repo (no uno que la contenga)
+_td = tempfile.mkdtemp(); subprocess.run(['git', '-C', _td, 'init', '-q']); _sub = os.path.join(_td, 'almacen'); os.makedirs(_sub)
+_a = claves.Store(_sub)
+res.append(ok(not _a.hay_git() and not _a.hay_remoto() and not _a.sincronizar()[0], 'sin git propio (aunque haya un repo más arriba): no hay git ni remoto'))
+subprocess.run(['git', '-C', _sub, 'init', '-q']); res_git = _a.hay_git(); sin_rem = not _a.hay_remoto()
+subprocess.run(['git', '-C', _sub, 'remote', 'add', 'origin', 'https://example.invalid/x.git'])
+res.append(ok(res_git and sin_rem and _a.hay_remoto(), 'git propio: sin remoto no sincroniza, con remoto sí'))
+shutil.rmtree(_td)
 def _falla(c):
     try: claves.generar_clave(c); return False
     except ValueError: return True
