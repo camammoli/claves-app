@@ -9,7 +9,7 @@ Uso:  claves.py [--store RUTA]      (por defecto PASSWORD_STORE_DIR o ~/.passwor
 import hashlib, os, secrets, shutil, string, subprocess, sys, tarfile, tempfile, threading, time
 from pathlib import Path
 
-VERSION = '0.3.1'
+VERSION = '0.3.2'
 FECHA_VERSION = '17/12/2026'
 CLIP_SEGUNDOS = 45
 AQUI = Path(__file__).resolve().parent
@@ -354,8 +354,9 @@ Claves es una ventana para usar tu almacén de claves de `pass` sin escribir com
 - Si te equivocás con la frase de GPG, la ventana de la frase la pide de nuevo unas pocas veces y después Claves muestra el aviso «No se pudo leer». No insiste: tocá «Mostrar» cuando quieras reintentar.
 
 ## Editar una entrada
-- **Editar** habilita el texto. Mientras editás solo hay tres botones: **Generar clave**, **Guardar** y **Cancelar**.
+- **Editar** habilita el texto. Mientras editás solo hay cuatro botones: **Generar clave**, **Insertar formato**, **Guardar** y **Cancelar**.
 - **Generar clave** abre el generador y pone la clave elegida como primera línea (reemplaza la que había).
+- **Insertar formato** agrega la plantilla (ver «Formato») al final del texto, sin preguntar, y deja el cursor al principio de lo agregado; si el texto está vacío, la pone entera.
 - **Guardar** cifra, escribe y vuelve a leer la entrada para comprobar que quedó igual. Si la entrada cambió en el disco mientras la editabas (otra ventana, otra computadora, sincronización) o ya no existe, **no guarda** para no pisar nada; tu texto sigue en pantalla para que lo copies.
 - Si tardaste mucho y venció la sesión de GPG: guardar funciona igual (cifrar no pide frase); para comprobar, GPG puede pedirte la frase otra vez. Si la cancelás, el texto igual quedó guardado y Claves te avisa que no pudo comprobarlo; abrila de nuevo y confirmá.
 - **Cancelar** descarta los cambios. Si elegís otra entrada en la lista mientras editás, te pregunta si querés descartar.
@@ -523,6 +524,7 @@ def main():
                                  ('mostrar', icono('view-reveal-symbolic', 'dialog-password', 'document-properties'), 'Mostrar', self.mostrar),
                                  ('editar', icono('document-edit', 'accessories-text-editor'), 'Editar', self.editar),
                                  ('generar', icono('dialog-password'), 'Generar clave', self.generar_en_edicion),
+                                 ('formato_ins', icono('insert-text', 'format-justify-left', 'document-new'), 'Insertar formato', self.insertar_formato),
                                  ('guardar', icono('document-save'), 'Guardar', self.guardar),
                                  ('cancelar', icono('edit-undo', 'window-close'), 'Cancelar', self.cancelar),
                                  ('mover', icono('go-jump', 'folder-move', 'edit-cut'), 'Mover / renombrar', self.mover),
@@ -553,7 +555,7 @@ def main():
             m, hay = self.modo, self.sel is not None
             carpeta = hay and store.es_carpeta(self.sel)
             vis = {'copiar': m in ('cerrada', 'viendo') and not carpeta, 'mostrar': m == 'cerrada', 'editar': m == 'viendo',
-                   'generar': m == 'editando', 'guardar': m == 'editando', 'cancelar': m == 'editando', 'mover': hay and m != 'editando', 'borrar': hay and m != 'editando'}
+                   'generar': m == 'editando', 'formato_ins': m == 'editando', 'guardar': m == 'editando', 'cancelar': m == 'editando', 'mover': hay and m != 'editando', 'borrar': hay and m != 'editando'}
             for k, b in self.botones.items():
                 b.set_visible(vis[k])
             self.img_t.set_from_icon_name(IC['carpeta'] if carpeta else IC['clave'], Gtk.IconSize.LARGE_TOOLBAR); self.img_t.set_visible(hay)
@@ -653,7 +655,7 @@ def main():
             b.place_cursor(b.get_start_iter()); self.txt.grab_focus()
 
         def insertar_formato(self, *_):
-            # sin preguntar: se agrega en el cursor (o al final si el texto estaba vacío) y se deja el cursor ahí, con foco en el texto
+            # sin preguntar: se agrega al final (o reemplaza si el texto estaba vacío) y se deja el cursor ahí, con foco en el texto
             b = self.txt.get_buffer(); plantilla = leer_plantilla()
             actual = b.get_text(b.get_start_iter(), b.get_end_iter(), True)
             if not actual.strip():

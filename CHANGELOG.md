@@ -1,5 +1,8 @@
 # Historial de cambios
 
+## 0.3.2 — 17/12/2026
+- Vuelve el botón **Insertar formato** en la edición (la barra de edición queda: Generar clave, Insertar formato, Guardar, Cancelar). Agrega la plantilla al final del texto, sin preguntar.
+
 ## 0.3.1 — 17/12/2026
 - **Botón Ayuda** (y tecla F1) con la ayuda completa dentro de la app: uso, edición, generador, medidor, mover, copias, sincronización, preguntas frecuentes y seguridad. El mismo texto está en [AYUDA.md](AYUDA.md).
 

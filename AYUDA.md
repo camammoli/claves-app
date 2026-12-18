@@ -15,8 +15,9 @@ Claves es una ventana para usar tu almacén de claves de `pass` sin escribir com
 - Si te equivocás con la frase de GPG, la ventana de la frase la pide de nuevo unas pocas veces y después Claves muestra el aviso «No se pudo leer». No insiste: tocá «Mostrar» cuando quieras reintentar.
 
 ## Editar una entrada
-- **Editar** habilita el texto. Mientras editás solo hay tres botones: **Generar clave**, **Guardar** y **Cancelar**.
+- **Editar** habilita el texto. Mientras editás solo hay cuatro botones: **Generar clave**, **Insertar formato**, **Guardar** y **Cancelar**.
 - **Generar clave** abre el generador y pone la clave elegida como primera línea (reemplaza la que había).
+- **Insertar formato** agrega la plantilla (ver «Formato») al final del texto, sin preguntar, y deja el cursor al principio de lo agregado; si el texto está vacío, la pone entera.
 - **Guardar** cifra, escribe y vuelve a leer la entrada para comprobar que quedó igual. Si la entrada cambió en el disco mientras la editabas (otra ventana, otra computadora, sincronización) o ya no existe, **no guarda** para no pisar nada; tu texto sigue en pantalla para que lo copies.
 - Si tardaste mucho y venció la sesión de GPG: guardar funciona igual (cifrar no pide frase); para comprobar, GPG puede pedirte la frase otra vez. Si la cancelás, el texto igual quedó guardado y Claves te avisa que no pudo comprobarlo; abrila de nuevo y confirmá.
 - **Cancelar** descarta los cambios. Si elegís otra entrada en la lista mientras editás, te pregunta si querés descartar.
