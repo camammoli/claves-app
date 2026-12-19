@@ -9,7 +9,7 @@ Uso:  claves.py [--store RUTA]      (por defecto PASSWORD_STORE_DIR o ~/.passwor
 import hashlib, os, secrets, shutil, string, subprocess, sys, tarfile, tempfile, threading, time
 from pathlib import Path
 
-VERSION = '0.4.5'
+VERSION = '0.4.6'
 FECHA_VERSION = '18/12/2026'
 CLIP_SEGUNDOS = 45          # valor de fábrica; se puede cambiar desde la ventana (opciones.json)
 CLIP_MIN, CLIP_MAX = 5, 600
@@ -638,12 +638,13 @@ El botón **Configuración** (arriba) tiene dos opciones, que se recuerdan para 
 
 ## Hacia dónde va (roadmap)
 Ideas anotadas, todavía sin hacer (el orden puede cambiar):
+- **Bloqueo por pérdida de foco:** si la ventana pasa un rato sin foco, se bloquea y hay que escribir de nuevo la frase de GPG (con 0 = apagado).
 - **Exportar a texto plano** para migrar a otro sistema: por defecto cifrado con otra frase; también CSV (Bitwarden, KeePass, navegador) y texto legible, estos con confirmación y aviso de borrar el archivo después.
-- **Recordatorio automático** dentro de la app para reimprimir el cuaderno cada tres meses.
-- **Imprimir directo** desde la app (hoy se guarda el PDF o se abre en el visor).
+- **Recordatorio automático** dentro de la app para reimprimir el cuaderno cada tres meses, e **imprimir directo** desde la app.
 - **Respaldo en papel de la llave GPG** (paperkey o código QR): el cuaderno cubre las claves, pero no la llave; sin llave y sin frase, el almacén no se abre.
+- **Interfaz en varios idiomas**, empezando por español e inglés.
+- **Guías** para preparar GPG y para sincronizar con GitHub (repositorio privado).
 - Menú del botón secundario en la lista, arrastrar entradas a una carpeta y mover varias a la vez.
-- Probar con más usuarios, almacenes y distintos pinentry.
 La lista viva está en PENDIENTES.md del proyecto.
 
 ## Proyecto, código y contacto

@@ -1,5 +1,8 @@
 # Historial de cambios
 
+## 0.4.6 — 18/12/2026
+- Documentación revisada: README (lista de funciones completa, archivos de configuración, enlace al FAQ, encabezado «Desde el código»), roadmap de la Ayuda actualizado y PENDIENTES.md reorganizado por tema (solo funciones, diseño, documentación y empaquetado).
+
 ## 0.4.5 — 18/12/2026
 - Nuevo **FAQ.md** en el repositorio (instalación, uso y cuaderno), con el caso «Unsupported file … given on commandline» al instalar el .deb como primera pregunta. El README la resume y enlaza. No se agregó a la Ayuda de la app por ahora.
 
