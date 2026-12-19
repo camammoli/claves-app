@@ -1,6 +1,7 @@
 # Historial de cambios
 
 ## 0.4.6 — 18/12/2026
+- Espejo del repositorio y de la Release en Codeberg (19/12/2026): README y FAQ lo mencionan; sin cambios en el código.
 - Documentación revisada: README (lista de funciones completa, archivos de configuración, enlace al FAQ, encabezado «Desde el código»), roadmap de la Ayuda actualizado y PENDIENTES.md reorganizado por tema (solo funciones, diseño, documentación y empaquetado).
 
 ## 0.4.5 — 18/12/2026

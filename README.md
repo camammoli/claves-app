@@ -36,15 +36,15 @@ que se daban por perdidas. El botón **Cuaderno** arma ese PDF (A5/A4, compacto 
 (Datos de ejemplo inventados; las capturas se hicieron con un almacén de prueba.)
 
 ## Instalar con el paquete .deb (lo más fácil)
-Bajá `claves_<versión>_all.deb` de [Releases](https://github.com/camammoli/claves-app/releases) e instalalo:
+Bajá `claves_<versión>_all.deb` de [Releases en GitHub](https://github.com/camammoli/claves-app/releases) (o del espejo en [Codeberg](https://codeberg.org/camammoli/claves-app/releases)) e instalalo:
 
-    sudo apt install ./claves_0.4.4_all.deb
+    sudo apt install ./claves_0.4.6_all.deb
 
 (trae como dependencias `pass`, `gnupg`, `python3-gi`, `python3-cairo` y GTK 3). Después buscá «Claves» en el menú. Para armar el `.deb` vos mismo: `packaging/build-deb.sh`.
 
 ### Desde el código
     sudo apt install pass git gnupg python3-gi python3-cairo gir1.2-gtk-3.0
-    git clone https://github.com/camammoli/claves-app.git && cd claves-app
+    git clone https://github.com/camammoli/claves-app.git && cd claves-app   # o desde https://codeberg.org/camammoli/claves-app
     python3 claves.py                # usa ~/.password-store (o PASSWORD_STORE_DIR)
     python3 claves.py --store RUTA   # otro almacén (para probar sobre una copia)
     ./instalar.sh                    # opcional: acceso «Claves» en el menú de aplicaciones
