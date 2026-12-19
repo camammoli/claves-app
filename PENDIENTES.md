@@ -18,6 +18,7 @@ Ideas y tareas para más adelante. No están hechas ni tienen fecha.
 
 ## Documentación
 - [ ] **Instalar y preparar GPG**: crear la llave (`gpg --full-generate-key`), elegir la frase, `pass init`, primer uso, copia de seguridad de la llave (también en papel) y qué hacer si se pierde la frase.
+- [ ] **«¿Qué es `pass`? ¿En qué se diferencia de KeePass?»** — sección corta en el FAQ y el README: `pass` es un almacén de archivos cifrados con GPG y git; QtPass y Claves son solo ventanas para `pass` (no alternativas a KeePass); cada gestor guarda en un formato distinto (KeePassXC usa bases `.kdbx`); qué ventajas y desventajas tiene cada enfoque. Es una duda frecuente de quien llega por primera vez.
 - [ ] **Habilitar GitHub para Sincronizar**: repositorio **privado**, llave SSH, remoto, primer push, qué se sube (solo archivos cifrados) y cómo usar el botón Sincronizar; advertencia de nunca usar un repositorio público.
 
 ## Empaquetado y pruebas
