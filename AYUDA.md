@@ -56,7 +56,7 @@ El botón **Configuración** (arriba) tiene dos opciones, que se recuerdan para 
 ## Cuaderno impreso (botón Cuaderno)
 **Cómo usarlo, paso a paso**
 1. Tocá **Cuaderno** (arriba a la derecha).
-2. Marcá las carpetas que querés (podés **Marcar todas** o **Desmarcar todas**). Si es un cuaderno personal, elegí solo las tuyas; si es para la familia, la carpeta compartida.
+2. Marcá lo que querés en el **árbol** de carpetas y entradas: marcar una carpeta marca todo lo que tiene adentro, y podés destildar entradas sueltas o subcarpetas enteras, a cualquier profundidad (una carpeta con solo algunas marcadas aparece a medias). Hay **Marcar todas**, **Desmarcar todas**, **Expandir todo**, **Contraer todo**, un buscador y un contador de entradas marcadas. Si es un cuaderno personal, elegí solo las tuyas; si es para la familia, la carpeta compartida.
 3. Elegí el **papel**: A5 (tipo cuaderno) o A4. Marcá **Formato compacto** si querés ahorrar hojas (letra chica, dos columnas). Decidí si querés **Portada**, **Índice** y el renglón de **Notas**.
 4. Tocá **Armar PDF**. Si GPG pide la frase, escribila. Esperá a que termine de leer.
 5. En «Cuaderno listo»: **Abrir para imprimir** (se abre en el visor de PDF; imprimí desde ahí, incluso varias páginas por hoja) o **Guardar PDF…** (para imprimirlo desde otra computadora).
@@ -64,11 +64,11 @@ El botón **Configuración** (arriba) tiene dos opciones, que se recuerdan para 
 
 **Detalles**
 - Arma un **PDF para imprimir** con tus claves, pensado como respaldo en papel que no depende de GPG, del disco ni de ningún programa.
-- Elegís qué carpetas incluir (todas por defecto), el papel (**A5** para cuaderno o **A4**) y si querés el renglón «Notas» en cada entrada.
+- Elegís qué incluir en un árbol con casillas (todo por defecto, hasta el nivel de entradas sueltas), el papel (**A5** para cuaderno o **A4**) y si querés el renglón «Notas» en cada entrada.
 - Tiene portada y **índice con número de página** (los dos se pueden quitar con sus casillas), fecha y versión al pie de cada hoja, letra monoespaciada grande que distingue 0/O y 1/l/I, la clave (primera línea) en negrita y un renglón para anotar cambios a mano.
 - Lee las entradas con GPG (si pide la frase, escribila). El PDF se arma en **memoria** (`/dev/shm`, permisos solo tuyos) y se borra solo al cerrar Claves.
 - **Formato compacto**: letra más chica, dos columnas por hoja y entradas pegadas (sin renglón de notas por defecto). Con 271 entradas, el cuaderno A5 pasa de unas 55 páginas a 13. Después podés imprimirlo varias páginas por hoja.
-- **Marcar todas / Desmarcar todas** para elegir rápido las carpetas.
+- **Marcar todas / Desmarcar todas**, **Expandir / Contraer todo** y un buscador para elegir rápido, con el conteo de entradas marcadas.
 - **Guardar PDF…** lo copia donde elijas (con permisos solo para vos). **Abrir para imprimir** lo muestra en el visor de PDF.
 - Cuidado: el papel (y el PDF) tienen las claves en claro. Guardalo bajo llave, destruilo cuando lo reemplaces y, si guardaste el PDF, borralo y vaciá la papelera. Si la impresora es de red, el texto viaja sin cifrar.
 - La ventana te dice cuándo fue el último cuaderno y te avisa si pasaron más de 90 días: conviene reimprimirlo cada tres meses.

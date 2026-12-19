@@ -9,8 +9,8 @@ Uso:  claves.py [--store RUTA]      (por defecto PASSWORD_STORE_DIR o ~/.passwor
 import hashlib, os, secrets, shutil, string, subprocess, sys, tarfile, tempfile, threading, time
 from pathlib import Path
 
-VERSION = '0.4.6'
-FECHA_VERSION = '18/12/2026'
+VERSION = '0.4.7'
+FECHA_VERSION = '19/12/2026'
 CLIP_SEGUNDOS = 45          # valor de fábrica; se puede cambiar desde la ventana (opciones.json)
 CLIP_MIN, CLIP_MAX = 5, 600
 OCULTAR_MAX = 3600
@@ -556,7 +556,7 @@ El botón **Configuración** (arriba) tiene dos opciones, que se recuerdan para 
 ## Cuaderno impreso (botón Cuaderno)
 **Cómo usarlo, paso a paso**
 1. Tocá **Cuaderno** (arriba a la derecha).
-2. Marcá las carpetas que querés (podés **Marcar todas** o **Desmarcar todas**). Si es un cuaderno personal, elegí solo las tuyas; si es para la familia, la carpeta compartida.
+2. Marcá lo que querés en el **árbol** de carpetas y entradas: marcar una carpeta marca todo lo que tiene adentro, y podés destildar entradas sueltas o subcarpetas enteras, a cualquier profundidad (una carpeta con solo algunas marcadas aparece a medias). Hay **Marcar todas**, **Desmarcar todas**, **Expandir todo**, **Contraer todo**, un buscador y un contador de entradas marcadas. Si es un cuaderno personal, elegí solo las tuyas; si es para la familia, la carpeta compartida.
 3. Elegí el **papel**: A5 (tipo cuaderno) o A4. Marcá **Formato compacto** si querés ahorrar hojas (letra chica, dos columnas). Decidí si querés **Portada**, **Índice** y el renglón de **Notas**.
 4. Tocá **Armar PDF**. Si GPG pide la frase, escribila. Esperá a que termine de leer.
 5. En «Cuaderno listo»: **Abrir para imprimir** (se abre en el visor de PDF; imprimí desde ahí, incluso varias páginas por hoja) o **Guardar PDF…** (para imprimirlo desde otra computadora).
@@ -564,11 +564,11 @@ El botón **Configuración** (arriba) tiene dos opciones, que se recuerdan para 
 
 **Detalles**
 - Arma un **PDF para imprimir** con tus claves, pensado como respaldo en papel que no depende de GPG, del disco ni de ningún programa.
-- Elegís qué carpetas incluir (todas por defecto), el papel (**A5** para cuaderno o **A4**) y si querés el renglón «Notas» en cada entrada.
+- Elegís qué incluir en un árbol con casillas (todo por defecto, hasta el nivel de entradas sueltas), el papel (**A5** para cuaderno o **A4**) y si querés el renglón «Notas» en cada entrada.
 - Tiene portada y **índice con número de página** (los dos se pueden quitar con sus casillas), fecha y versión al pie de cada hoja, letra monoespaciada grande que distingue 0/O y 1/l/I, la clave (primera línea) en negrita y un renglón para anotar cambios a mano.
 - Lee las entradas con GPG (si pide la frase, escribila). El PDF se arma en **memoria** (`/dev/shm`, permisos solo tuyos) y se borra solo al cerrar Claves.
 - **Formato compacto**: letra más chica, dos columnas por hoja y entradas pegadas (sin renglón de notas por defecto). Con 271 entradas, el cuaderno A5 pasa de unas 55 páginas a 13. Después podés imprimirlo varias páginas por hoja.
-- **Marcar todas / Desmarcar todas** para elegir rápido las carpetas.
+- **Marcar todas / Desmarcar todas**, **Expandir / Contraer todo** y un buscador para elegir rápido, con el conteo de entradas marcadas.
 - **Guardar PDF…** lo copia donde elijas (con permisos solo para vos). **Abrir para imprimir** lo muestra en el visor de PDF.
 - Cuidado: el papel (y el PDF) tienen las claves en claro. Guardalo bajo llave, destruilo cuando lo reemplaces y, si guardaste el PDF, borralo y vaciá la papelera. Si la impresora es de red, el texto viaja sin cifrar.
 - La ventana te dice cuándo fue el último cuaderno y te avisa si pasaron más de 90 días: conviene reimprimirlo cada tres meses.
@@ -1143,8 +1143,6 @@ def main():
         def cuaderno(self, *_):
             """Cuaderno impreso: elegís carpetas y papel, se leen las entradas (con GPG) y se arma un PDF en /dev/shm (memoria)."""
             import datetime
-            raiz_sueltas = sorted(r for r, c in store.arbol() if not c and '/' not in r)
-            tops = sorted(r for r, c in store.arbol() if c and '/' not in r)
             d = Gtk.Dialog(title='Cuaderno de claves (para imprimir)', transient_for=self, modal=True); d.set_default_size(520, 480)
             d.add_buttons('Cancelar', Gtk.ResponseType.CANCEL, 'Armar PDF', Gtk.ResponseType.OK)
             a = d.get_content_area(); a.set_spacing(8); a.set_border_width(12)
@@ -1154,18 +1152,71 @@ def main():
                     dias = (datetime.date.today() - datetime.date.fromisoformat(ult)).days
                     txt = f'Último cuaderno armado: {datetime.date.fromisoformat(ult).strftime("%d/%m/%Y")} (hace {dias} días).' + ('  ⚠ Conviene reimprimirlo (pasaron más de 90 días).' if dias > 90 else '')
                 except ValueError: pass
-            l = Gtk.Label(xalign=0); l.set_line_wrap(True); l.set_markup('<b>%s</b>\nElegí qué carpetas incluir (podés marcar o desmarcar todas de una vez). El PDF se arma en memoria (no queda en el disco salvo que lo guardes) y se borra solo al cerrar Claves.' % GLib.markup_escape_text(txt)); a.add(l)
-            checks = []
-            def chk(texto, rutas, marcado=True):
-                c = Gtk.CheckButton(label=texto); c.set_active(marcado); checks.append((c, rutas)); return c
-            caja = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, margin=6)
-            for t in tops: caja.add(chk(f'{t}   ({store.contar(t)} entradas)', t))
-            if raiz_sueltas: caja.add(chk(f'(entradas sueltas en la raíz)   ({len(raiz_sueltas)})', ''))
-            sc = Gtk.ScrolledWindow(); sc.set_shadow_type(Gtk.ShadowType.IN); sc.set_min_content_height(190); sc.add(caja)
+            l = Gtk.Label(xalign=0); l.set_line_wrap(True); l.set_markup('<b>%s</b>\nMarcá lo que querés incluir: una carpeta marca todo lo que tiene adentro, y podés destildar entradas sueltas (también en subcarpetas). El PDF se arma en memoria (no queda en el disco salvo que lo guardes) y se borra solo al cerrar Claves.' % GLib.markup_escape_text(txt)); a.add(l)
+            ts = Gtk.TreeStore(bool, bool, str, str, bool)   # marcado, parcial, texto, ruta, es_carpeta
+            filas = {}
+            for ruta, es_c in store.arbol():
+                padre = filas.get(ruta.rsplit('/', 1)[0]) if '/' in ruta else None
+                nombre = ruta.rsplit('/', 1)[-1]
+                txt_fila = f'{nombre}   ({store.contar(ruta)})' if es_c else nombre
+                filas[ruta] = ts.append(padre, [True, False, txt_fila, ruta, es_c])
+            cuenta = Gtk.Label(xalign=0)
+            def hojas(it=None):
+                """Rutas de las entradas (no carpetas) marcadas."""
+                res = []
+                n = ts.iter_children(it) if it is not None else ts.get_iter_first()
+                while n is not None:
+                    if ts[n][4]: res += hojas(n)
+                    elif ts[n][0]: res.append(ts[n][3])
+                    n = ts.iter_next(n)
+                return res
+            def refrescar_cuenta():
+                m = len(hojas()); cuenta.set_markup('<b>%d</b> de %d entradas marcadas' % (m, store.contar()))
+            def poner_hijos(it, valor):
+                n = ts.iter_children(it)
+                while n is not None:
+                    ts[n][0] = valor; ts[n][1] = False
+                    if ts[n][4]: poner_hijos(n, valor)
+                    n = ts.iter_next(n)
+            def recalcular_padres(it):
+                p = ts.iter_parent(it)
+                while p is not None:
+                    todos = alguno = False; n = ts.iter_children(p); marc = desm = 0
+                    while n is not None:
+                        if ts[n][0] and not ts[n][1]: marc += 1
+                        elif not ts[n][0] and not ts[n][1]: desm += 1
+                        n = ts.iter_next(n)
+                    tot = ts.iter_n_children(p)
+                    ts[p][0] = (marc == tot); ts[p][1] = (marc != tot and desm != tot)
+                    p = ts.iter_parent(p)
+            def alternar(_c, path):
+                it = ts.get_iter(path); valor = not (ts[it][0] and not ts[it][1])
+                ts[it][0] = valor; ts[it][1] = False
+                if ts[it][4]: poner_hijos(it, valor)
+                recalcular_padres(it); refrescar_cuenta()
+            def poner_todo(valor):
+                ts.foreach(lambda m, p, i: (ts.set_value(i, 0, valor), ts.set_value(i, 1, False), False)[2]); refrescar_cuenta()
+            tvc = Gtk.TreeView(model=ts, headers_visible=False, enable_search=False)
+            ct = Gtk.CellRendererToggle(); ct.connect('toggled', alternar)
+            cx = Gtk.CellRendererText(); col = Gtk.TreeViewColumn('')
+            col.pack_start(ct, False); col.add_attribute(ct, 'active', 0); col.add_attribute(ct, 'inconsistent', 1)
+            col.pack_start(cx, True); col.add_attribute(cx, 'text', 2)
+            tvc.append_column(col)
+            sc = Gtk.ScrolledWindow(); sc.set_shadow_type(Gtk.ShadowType.IN); sc.set_min_content_height(230); sc.add(tvc)
             bt = Gtk.Box(spacing=8); a.add(bt)
-            bt.add(boton(icono('edit-select-all', 'object-select'), 'Marcar todas', lambda *_: [c.set_active(True) for c, _r in checks]))
-            bt.add(boton(icono('edit-clear', 'edit-delete'), 'Desmarcar todas', lambda *_: [c.set_active(False) for c, _r in checks]))
-            a.pack_start(sc, True, True, 0)
+            bt.add(boton(icono('edit-select-all', 'object-select'), 'Marcar todas', lambda *_: poner_todo(True)))
+            bt.add(boton(icono('edit-clear', 'edit-delete'), 'Desmarcar todas', lambda *_: poner_todo(False)))
+            bt.add(boton(icono('list-add', 'go-down'), 'Expandir todo', lambda *_: tvc.expand_all()))
+            bt.add(boton(icono('list-remove', 'go-up'), 'Contraer todo', lambda *_: tvc.collapse_all()))
+            busca = Gtk.SearchEntry(placeholder_text='Buscar una carpeta o entrada…', hexpand=True); bt.pack_start(busca, True, True, 0)
+            def buscar(*_):
+                q = busca.get_text().strip().lower()
+                if not q: return
+                for ruta, it in filas.items():
+                    if q in ruta.lower():
+                        p = ts.get_path(it); tvc.expand_to_path(p); tvc.set_cursor(p, None, False); tvc.scroll_to_cell(p, None, True, 0.4, 0); return
+            busca.connect('activate', buscar); busca.connect('search-changed', buscar)
+            a.pack_start(sc, True, True, 0); a.add(cuenta); refrescar_cuenta()
             f = Gtk.Box(spacing=10); a.add(f); f.add(Gtk.Label(label='Papel:'))
             cp = Gtk.ComboBoxText(); [cp.append_text(x) for x in ('A5 (cuaderno, recomendado)', 'A4 (hoja entera)')]; cp.set_active(0); f.add(cp)
             cn = Gtk.CheckButton(label='Renglón «Notas» en cada entrada'); cn.set_active(True); f.add(cn)
@@ -1177,11 +1228,9 @@ def main():
             av = Gtk.Label(xalign=0); av.set_line_wrap(True)
             av.set_markup('<span foreground="#a33"><b>Ojo:</b> el papel tendrá las claves en claro. Si imprimís por una impresora de red, el texto viaja sin cifrar y el sistema de impresión puede guardar una copia. Lo más prudente es guardar el PDF e imprimirlo desde una compu de confianza.</span>'); a.add(av)
             d.show_all(); r = d.run()
-            compacto = cc.get_active(); con_portada = cpo.get_active(); con_indice = cin.get_active(); elegidas = [ru for c, ru in checks if c.get_active()]; papel = 'A5' if cp.get_active() == 0 else 'A4'; notas = cn.get_active(); d.destroy()
+            compacto = cc.get_active(); con_portada = cpo.get_active(); con_indice = cin.get_active(); rutas = hojas(); papel = 'A5' if cp.get_active() == 0 else 'A4'; notas = cn.get_active(); d.destroy()
             if r != Gtk.ResponseType.OK: return
-            if not elegidas: self.msg('No elegiste ninguna carpeta.', Gtk.MessageType.WARNING); return
-            rutas = [x for x, c in store.arbol() if not c and any(('/' not in x) if e == '' else (x == e or x.startswith(e + '/')) for e in elegidas)]
-            if not rutas: self.msg('No hay entradas en lo que elegiste.', Gtk.MessageType.WARNING); return
+            if not rutas: self.msg('No marcaste ninguna entrada.', Gtk.MessageType.WARNING); return
             self.creando = True; self.refrescar_cabecera(); self.estado('Leyendo %d entradas para el cuaderno… (si GPG pide la frase, escribila)' % len(rutas))
             def trabajo():
                 ent = []; fallos = []

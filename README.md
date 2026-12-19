@@ -22,7 +22,7 @@ que se daban por perdidas. El botón **Cuaderno** arma ese PDF (A5/A4, compacto 
 - **Generador de claves** configurable, con medidor de fortaleza y tiempo estimado de fuerza bruta.
 - **Formato**: plantilla editable que se sugiere en las entradas nuevas.
 - **Configuración**: segundos de portapapeles y ocultar los datos tras un rato sin actividad.
-- **Cuaderno impreso**: PDF (A5/A4) con portada e índice opcionales, formato compacto en dos columnas y renglón de notas; armado en memoria. Es el respaldo en papel que no depende de GPG.
+- **Cuaderno impreso**: PDF (A5/A4) con portada e índice opcionales, formato compacto en dos columnas, renglón de notas y selección en árbol (a cualquier profundidad); armado en memoria. Es el respaldo en papel que no depende de GPG.
 - **Copia de seguridad** (`.tar.gz` verificado) y **Restaurar** (valida el archivo; nunca borra lo actual, lo deja al lado).
 - **Sincronizar** (`git pull --rebase` + `git push`, si el almacén tiene remoto), **Ayuda** (F1) y **Acerca de**.
 
