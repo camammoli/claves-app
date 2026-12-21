@@ -21,7 +21,7 @@ Ideas y tareas para más adelante. No están hechas ni tienen fecha.
 ## Interfaz y diseño
 - [ ] **Datos con su propio botón de copiar** (como los gestores de claves): debajo del título, dos filas «Usuario: …» y «Clave: ••••••», cada una con su botón de copiar al lado, en vez de un texto único. Elimina la confusión sobre qué copia cada botón. Es un cambio grande (hoy el contenido es un solo texto editable); alternativa elegida por ahora: renombrar los botones y mejorar el aviso.
 - [ ] **App bilingüe / multilingüe**: empezar por español e inglés (gettext, cadenas fuera del código, idioma automático según el sistema y elegible en Configuración); después otros idiomas. Se hará despacio.
-- [ ] Actualizar las capturas de `docs/img` cuando cambie la interfaz.
+- [ ] Actualizar las capturas de `docs/img` cuando cambie la interfaz (última vez: 0.4.8, ventana principal y modo compacto; falta la del cuaderno).
 
 ## Documentación
 - [ ] **Instalar y preparar GPG**: crear la llave (`gpg --full-generate-key`), elegir la frase, `pass init`, primer uso, copia de seguridad de la llave (también en papel) y qué hacer si se pierde la frase.

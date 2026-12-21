@@ -29,6 +29,10 @@ que se daban por perdidas. El botón **Cuaderno** arma ese PDF (A5/A4, compacto 
 ## Capturas
 ![Ventana principal](docs/img/principal.png)
 
+Modo compacto, para pantallas chicas (se activa solo si la pantalla es menor que 1280×720, o a mano en Configuración):
+
+![Ventana en modo compacto](docs/img/principal-compacto.png)
+
 | Armar el cuaderno | Una página del cuaderno | Formato compacto (dos columnas) |
 |---|---|---|
 | ![Ventana del cuaderno](docs/img/cuaderno-ventana.png) | ![Página del cuaderno](docs/img/cuaderno-pagina.png) | ![Cuaderno compacto](docs/img/cuaderno-compacto.png) |
