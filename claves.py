@@ -9,8 +9,8 @@ Uso:  claves.py [--store RUTA]      (por defecto PASSWORD_STORE_DIR o ~/.passwor
 import hashlib, os, secrets, shutil, string, subprocess, sys, tarfile, tempfile, threading, time
 from pathlib import Path
 
-VERSION = '0.4.7'
-FECHA_VERSION = '19/12/2026'
+VERSION = '0.4.8'
+FECHA_VERSION = '21/12/2026'
 CLIP_SEGUNDOS = 45          # valor de fábrica; se puede cambiar desde la ventana (opciones.json)
 CLIP_MIN, CLIP_MAX = 5, 600
 OCULTAR_MAX = 3600
@@ -291,8 +291,8 @@ def leer_generador():
     except (OSError, ValueError):
         return dict(GEN_ORIGINAL)
 
-OPC_ORIGINAL = {'clip_segundos': CLIP_SEGUNDOS, 'ocultar_segundos': 0}   # 0 = no ocultar nunca
-OPC_LIMITES = {'clip_segundos': (CLIP_MIN, CLIP_MAX), 'ocultar_segundos': (0, OCULTAR_MAX)}
+OPC_ORIGINAL = {'clip_segundos': CLIP_SEGUNDOS, 'ocultar_segundos': 0, 'compacto': 0}   # ocultar: 0 = nunca · compacto: 0 = automático (según la pantalla), 1 = siempre, 2 = nunca
+OPC_LIMITES = {'clip_segundos': (CLIP_MIN, CLIP_MAX), 'ocultar_segundos': (0, OCULTAR_MAX), 'compacto': (0, 2)}
 
 def leer_opciones():
     import json
@@ -311,7 +311,7 @@ def leer_opciones():
 def guardar_opciones(op):
     import json
     d = dir_config(); d.mkdir(parents=True, exist_ok=True)
-    (d / 'opciones.json').write_text(json.dumps({k: int(op[k]) for k in OPC_ORIGINAL}, indent=1), encoding='utf8')
+    (d / 'opciones.json').write_text(json.dumps({k: int(op.get(k, OPC_ORIGINAL[k])) for k in OPC_ORIGINAL}, indent=1), encoding='utf8')
 
 # ───────────────────────── cuaderno impreso (PDF) ─────────────────────────
 PAPELES = {'A5': (419.5, 595.3), 'A4': (595.3, 841.9)}   # puntos (1 pt = 1/72 pulgada)
@@ -673,11 +673,12 @@ def main():
             if tema.has_icon(n): return n
         return 'image-missing'
 
-    def boton(ic, texto, fn, tip=None):
+    def boton(ic, texto, fn, tip=None, solo_icono=False):
         b = Gtk.Button(always_show_image=True)
         caja = Gtk.Box(spacing=6)
         caja.pack_start(Gtk.Image.new_from_icon_name(ic, Gtk.IconSize.BUTTON), False, False, 0)
-        caja.pack_start(Gtk.Label(label=texto), False, False, 0)
+        b.etq = Gtk.Label(label=texto); b.etq.set_no_show_all(True); b.etq.set_visible(not solo_icono)
+        caja.pack_start(b.etq, False, False, 0)
         b.add(caja); b.set_tooltip_text(tip or texto); b.connect('clicked', fn)
         return b
 
@@ -713,25 +714,27 @@ def main():
             self.connect('notify::is-active', lambda *_: self.recargar() if self.is_active() else None)
 
             # barra superior con los botones generales
-            hb = Gtk.HeaderBar(show_close_button=True, title='Claves', subtitle=str(store.root)); self.set_titlebar(hb)
+            self.hb = hb = Gtk.HeaderBar(show_close_button=True, title='Claves', subtitle=str(store.root)); self.set_titlebar(hb)
             self.cab = []; self.creando = False; self.sincronizando = False
             def cabeza(b, fin=False): self.cab.append(b); (hb.pack_end if fin else hb.pack_start)(b); return b
-            cabeza(boton(icono('list-add', 'document-new'), 'Nueva', self.nueva, 'Crear una entrada nueva'))
-            cabeza(boton(icono('folder-new', 'list-add'), 'Nueva carpeta', self.nueva_carpeta, 'Crear una carpeta nueva dentro de la elegida (o en la raíz)'))
-            cabeza(boton(icono('view-refresh'), 'Recargar', lambda *_: self.recargar(True), 'Volver a leer el disco'))
-            self.b_sync = boton(icono('emblem-synchronizing', 'network-transmit-receive', 'view-refresh'), 'Sincronizar', self.sincronizar, 'Traer y subir cambios (git)')
+            # lo de todos los días: solo ícono (el nombre sale al apoyar el mouse); el resto, en el menú ☰
+            cabeza(boton(icono('list-add', 'document-new'), 'Nueva', self.nueva, 'Crear una entrada nueva', True))
+            cabeza(boton(icono('folder-new', 'list-add'), 'Nueva carpeta', self.nueva_carpeta, 'Crear una carpeta nueva dentro de la elegida (o en la raíz)', True))
+            self.b_sync = boton(icono('emblem-synchronizing', 'network-transmit-receive', 'view-refresh'), 'Sincronizar', self.sincronizar, 'Traer y subir cambios (git)', True)
             cabeza(self.b_sync)
-            cabeza(boton(icono('document-print', 'printer'), 'Cuaderno', self.cuaderno, 'Armar un cuaderno de claves en PDF para imprimir'), True)
-            cabeza(boton(icono('help-about'), 'Acerca de', self.acerca_de), True)
-            cabeza(boton(icono('help-contents', 'dialog-question'), 'Ayuda', self.ayuda, 'Ayuda completa (F1)'), True)
+            cabeza(boton(icono('document-print', 'printer'), 'Cuaderno', self.cuaderno, 'Armar un cuaderno de claves en PDF para imprimir', True))
             self.connect('key-press-event', lambda w, ev: (self.ayuda() if not self.bloqueado() else None, True)[1] if ev.keyval == Gdk.KEY_F1 else False)
-            cabeza(boton(icono('preferences-system', 'emblem-system', 'preferences-other'), 'Configuración', self.configuracion, 'Segundos de portapapeles y de ocultar datos'), True)
-            cabeza(boton(icono('document-properties', 'preferences-other'), 'Formato', self.editar_formato, 'Plantilla sugerida para las entradas nuevas'), True)
-            cabeza(boton(icono('document-open', 'folder-open'), 'Restaurar', self.restaurar, 'Restaurar el almacén desde una copia de seguridad'), True)
-            cabeza(boton(icono('document-save-as', 'drive-harddisk', 'document-save'), 'Copia de seguridad', self.copia, 'Guardar una copia comprimida del almacén'), True)
+            mb = Gtk.MenuButton(); mb.add(Gtk.Image.new_from_icon_name('open-menu-symbolic' if tema.has_icon('open-menu-symbolic') else 'view-more-symbolic', Gtk.IconSize.BUTTON))
+            mb.set_tooltip_text('Más opciones'); menu = Gtk.Menu()
+            for texto, fn in (('Recargar', lambda *_: self.recargar(True)), ('Configuración…', self.configuracion), ('Formato de las entradas nuevas…', self.editar_formato),
+                              ('Copia de seguridad…', self.copia), ('Restaurar desde una copia…', self.restaurar), (None, None),
+                              ('Ayuda (F1)', self.ayuda), ('Acerca de', self.acerca_de)):
+                if texto is None: menu.append(Gtk.SeparatorMenuItem()); continue
+                it = Gtk.MenuItem(label=texto); it.connect('activate', fn); menu.append(it)
+            menu.show_all(); mb.set_popup(menu); cabeza(mb, True)
 
             caja = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL); self.add(caja)
-            izq = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6); izq.set_size_request(330, -1)
+            izq = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6); self.izq = izq; izq.set_size_request(330, -1)
             izq.set_margin_start(8); izq.set_margin_top(8); izq.set_margin_bottom(8); izq.set_margin_end(4)
             caja.pack_start(izq, False, False, 0)
             self.busca = Gtk.SearchEntry(placeholder_text='Buscar…'); self.busca.connect('search-changed', lambda *_: self.recargar())
@@ -758,8 +761,8 @@ def main():
             sc2 = Gtk.ScrolledWindow(); sc2.add(self.txt); der.pack_start(sc2, True, True, 0)
             bot = Gtk.Box(spacing=6); der.pack_start(bot, False, False, 0)
             self.botones = {}
-            for k, ic, t, fn in (('copiar', icono('edit-copy'), 'Copiar clave', self.copiar),
-                                 ('copiar_u', icono('avatar-default', 'system-users', 'edit-copy'), 'Copiar usuario', self.copiar_usuario),
+            for k, ic, t, fn in (('copiar', icono('edit-copy'), 'Clave al portapapeles', self.copiar),
+                                 ('copiar_u', icono('avatar-default', 'system-users', 'edit-copy'), 'Usuario al portapapeles', self.copiar_usuario),
                                  ('mostrar', icono('view-reveal-symbolic', 'dialog-password', 'document-properties'), 'Mostrar', self.mostrar),
                                  ('editar', icono('document-edit', 'accessories-text-editor'), 'Editar', self.editar),
                                  ('generar', icono('dialog-password'), 'Generar clave', self.generar_en_edicion),
@@ -768,8 +771,9 @@ def main():
                                  ('cancelar', icono('edit-undo', 'window-close'), 'Cancelar', self.cancelar),
                                  ('mover', icono('go-jump', 'folder-move', 'edit-cut'), 'Mover / renombrar', self.mover),
                                  ('borrar', icono('edit-delete'), 'Borrar', self.borrar)):
-                b = boton(ic, t, fn); bot.pack_start(b, False, False, 0); self.botones[k] = b
+                b = boton(ic, t, fn, t); b.solo_icono_posible = (k != 'borrar'); bot.pack_start(b, False, False, 0); self.botones[k] = b
             self.opc = leer_opciones(); self.clip_timer = None
+            self.aplicar_compacto(inicial=True); self.tips_copiar()
             self.ultima_actividad = time.monotonic()
             Gdk.event_handler_set(self.evento, None)
             GLib.timeout_add_seconds(1, self.vigilar_inactividad)
@@ -929,7 +933,7 @@ def main():
 
         def cancelar(self, *_):
             self.modo = 'cerrada'; self.txt.set_editable(False)
-            self.txt.get_buffer().set_text('El contenido está oculto. Tocá «Mostrar» (o «Copiar clave»).'); self.estado()
+            self.txt.get_buffer().set_text('El contenido está oculto. Tocá «Mostrar» (o «Clave al portapapeles»).'); self.estado()
 
         def guardar(self, *_):
             b = self.txt.get_buffer(); texto = b.get_text(b.get_start_iter(), b.get_end_iter(), True)
@@ -954,6 +958,30 @@ def main():
                 self.ultima_actividad = time.monotonic()
             Gtk.main_do_event(ev)
 
+        def tips_copiar(self):
+            seg = self.opc['clip_segundos']
+            self.botones['copiar'].set_tooltip_text(f'Copia la clave (primera línea) al portapapeles para pegarla en otro lado. No duplica la entrada. Se borra sola en {seg} s.')
+            self.botones['copiar_u'].set_tooltip_text(f'Copia el usuario (segunda línea) al portapapeles para pegarlo en otro lado. No duplica la entrada. Se borra solo en {seg} s.')
+
+        def es_compacto(self):
+            m = self.opc.get('compacto', 0)
+            if m == 1: return True
+            if m == 2: return False
+            try:   # automático: pantalla chica
+                mon = Gdk.Display.get_default().get_primary_monitor() or Gdk.Display.get_default().get_monitor(0)
+                g = mon.get_geometry(); return g.width < 1280 or g.height < 720
+            except Exception:
+                return False
+
+        def aplicar_compacto(self, inicial=False):
+            c = self.es_compacto()
+            for b in self.botones.values():
+                b.etq.set_visible(not (c and b.solo_icono_posible))
+            self.izq.set_size_request(220 if c else 330, -1)
+            self.hb.set_subtitle('' if c else str(store.root))
+            if inicial:
+                self.set_default_size(820 if c else 1040, 520 if c else 640)
+
         def vigilar_inactividad(self):
             seg = self.opc['ocultar_segundos']
             if seg and self.modo == 'viendo' and not self.creando and time.monotonic() - self.ultima_actividad >= seg:
@@ -975,9 +1003,16 @@ def main():
                 g.attach(a, 0, r * 2 + 1, 2, 1); return sp
             s1 = fila(0, 'Borrar lo copiado a los (segundos)', 'Tiempo que la clave o el usuario copiados quedan en el portapapeles antes de borrarse. De %d a %d.' % (CLIP_MIN, CLIP_MAX), 'clip_segundos')
             s2 = fila(1, 'Ocultar los datos tras (segundos)', 'Si dejás la ventana sin tocar teclado ni mouse este tiempo, deja de mostrar el contenido de la entrada (se vuelve a ver con «Mostrar»). 0 = desactivado. No actúa mientras editás.', 'ocultar_segundos')
+            t3 = Gtk.Label(xalign=0); t3.set_markup('<b>Tamaño de la ventana</b>'); g.attach(t3, 0, 4, 1, 1)
+            cb3 = Gtk.ComboBoxText(); cb3.set_halign(Gtk.Align.END)
+            for x in ('Automático (según la pantalla)', 'Compacto (siempre)', 'Clásico (nunca compacto)'): cb3.append_text(x)
+            cb3.set_active(self.opc.get('compacto', 0)); g.attach(cb3, 1, 4, 1, 1)
+            a3 = Gtk.Label(xalign=0, label='El modo compacto achica la lista, saca el texto de los botones de abajo (queda el nombre al apoyar el mouse) y abre la ventana más chica. Útil en pantallas chicas.', wrap=True, max_width_chars=60)
+            a3.get_style_context().add_class('dim-label'); g.attach(a3, 0, 5, 2, 1)
             d.show_all()
             if d.run() == Gtk.ResponseType.OK:
-                self.opc = {'clip_segundos': s1.get_value_as_int(), 'ocultar_segundos': s2.get_value_as_int()}
+                self.opc = {'clip_segundos': s1.get_value_as_int(), 'ocultar_segundos': s2.get_value_as_int(), 'compacto': max(0, cb3.get_active())}
+                self.aplicar_compacto(); self.tips_copiar()
                 try: guardar_opciones(self.opc)
                 except OSError as e: self.estado('No pude guardar la configuración: %s' % e)
                 self.ultima_actividad = time.monotonic()
@@ -995,7 +1030,7 @@ def main():
                 cb = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD); cb.set_text(valor, -1); self.clip_valor = valor
                 if self.clip_timer: GLib.source_remove(self.clip_timer)   # el borrado anterior no debe vaciar lo nuevo
                 seg = self.opc['clip_segundos']
-                self.aviso.set_markup(f'<span foreground="#273">✔ {que.capitalize()} copiado. Se borra del portapapeles en {seg} s.</span>')
+                self.aviso.set_markup(f'<span foreground="#273">✔ Copié {("la clave", "el usuario")[n]} al portapapeles (la entrada no se duplicó). Se borra en {seg} s.</span>')
                 def limpiar():
                     cb.request_text(lambda c, t: c.clear() if t == self.clip_valor else None); self.clip_valor = None; self.clip_timer = None; return False
                 self.clip_timer = GLib.timeout_add_seconds(seg, limpiar)

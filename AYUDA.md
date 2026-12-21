@@ -24,19 +24,20 @@ Claves es una ventana para usar tu almacén de claves de `pass` sin escribir com
 - La lista siempre se lee del disco: al abrir, al volver a la ventana, y después de cada acción. Si cambiaste algo desde otro programa o desde otra computadora, aparece solo (o tocá «Recargar»).
 
 ## Ver y copiar una clave
-- **Copiar clave**: copia solo la primera línea al portapapeles.
-- **Copiar usuario**: copia solo la segunda línea (el usuario).
+- **Clave al portapapeles**: copia solo la primera línea al portapapeles, para pegarla en otro lado (no duplica la entrada).
+- **Usuario al portapapeles**: copia solo la segunda línea (el usuario), también para pegarla en otro lado.
 - Lo copiado se borra solo del portapapeles pasados unos segundos (si no copiaste otra cosa mientras tanto). El tiempo se elige en **Configuración** (de 5 a 600 segundos, 45 de fábrica).
 
 ## Configuración
-El botón **Configuración** (arriba) tiene dos opciones, que se recuerdan para la próxima vez:
+La opción **Configuración** del menú **☰** (arriba a la derecha) tiene tres opciones, que se recuerdan para la próxima vez:
 - **Borrar lo copiado a los … segundos**: cuánto tiempo queda la clave o el usuario en el portapapeles.
 - **Ocultar los datos tras … segundos sin actividad**: si abrís Claves y la dejás sola ese tiempo sin tocar el teclado ni el mouse, deja de mostrar el contenido de la entrada (la lista de nombres sigue a la vista). Para volver a verlo, tocá **Mostrar**. **0** = desactivado (de fábrica). No se oculta mientras estás editando o creando una entrada, para no perder lo que escribiste.
+- **Tamaño de la ventana**: *Automático* (compacto si la pantalla es menor que 1280×720), *Compacto* o *Clásico*. El modo compacto achica la lista, deja los botones de abajo solo con ícono (el nombre sale al apoyar el mouse) y abre la ventana más chica.
 - **Mostrar**: vuelve a leer la entrada. Sirve cuando un clic no pudo descifrar (por ejemplo, si cancelaste la ventana de la frase).
 - Si te equivocás con la frase de GPG, la ventana de la frase la pide de nuevo unas pocas veces y después Claves muestra el aviso «No se pudo leer». No insiste: tocá «Mostrar» cuando quieras reintentar.
 
 ## Editar una entrada
-- **Editar** habilita el texto. Mientras editás (o creás una entrada nueva) solo están disponibles cuatro botones: **Generar clave**, **Insertar formato**, **Guardar** (**Crear** en una entrada nueva) y **Cancelar**. Los botones generales de arriba (Nueva, Recargar, Sincronizar, Copia de seguridad, Restaurar, Formato, Ayuda y Acerca de) quedan deshabilitados hasta que termines; F1 tampoco abre la ayuda.
+- **Editar** habilita el texto. Mientras editás (o creás una entrada nueva) solo están disponibles cuatro botones: **Generar clave**, **Insertar formato**, **Guardar** (**Crear** en una entrada nueva) y **Cancelar**. Los botones generales de arriba (Nueva, Nueva carpeta, Sincronizar, Cuaderno y el menú ☰) quedan deshabilitados hasta que termines; F1 tampoco abre la ayuda.
 - **Generar clave** abre el generador y pone la clave elegida como primera línea (reemplaza la que había).
 - **Insertar formato** agrega la plantilla (ver «Formato») al final del texto, sin preguntar, y deja el cursor al principio de lo agregado; si el texto está vacío, la pone entera.
 - **Guardar** cifra, escribe y vuelve a leer la entrada para comprobar que quedó igual. Si la entrada cambió en el disco mientras la editabas (otra ventana, otra computadora, sincronización) o ya no existe, **no guarda** para no pisar nada; tu texto sigue en pantalla para que lo copies.

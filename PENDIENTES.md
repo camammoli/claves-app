@@ -19,6 +19,7 @@ Ideas y tareas para más adelante. No están hechas ni tienen fecha.
 - [ ] Mover por lotes (varias entradas a la vez).
 
 ## Interfaz y diseño
+- [ ] **Datos con su propio botón de copiar** (como los gestores de claves): debajo del título, dos filas «Usuario: …» y «Clave: ••••••», cada una con su botón de copiar al lado, en vez de un texto único. Elimina la confusión sobre qué copia cada botón. Es un cambio grande (hoy el contenido es un solo texto editable); alternativa elegida por ahora: renombrar los botones y mejorar el aviso.
 - [ ] **App bilingüe / multilingüe**: empezar por español e inglés (gettext, cadenas fuera del código, idioma automático según el sistema y elegible en Configuración); después otros idiomas. Se hará despacio.
 - [ ] Actualizar las capturas de `docs/img` cuando cambie la interfaz.
 
@@ -28,7 +29,7 @@ Ideas y tareas para más adelante. No están hechas ni tienen fecha.
 - [ ] **Habilitar GitHub para Sincronizar**: repositorio **privado**, llave SSH, remoto, primer push, qué se sube (solo archivos cifrados) y cómo usar el botón Sincronizar; advertencia de nunca usar un repositorio público.
 
 ## Empaquetado y pruebas
-- [ ] Publicar el `.deb` en un repositorio APT propio (hoy se baja desde Releases) y/o empaquetar para Flatpak o AUR.
+- [x] Repositorio APT propio publicado en https://mammoli.ar/apt/ (20/12/2026). Pendiente: empaquetar para Flatpak o AUR.
 - [ ] Probar con más usuarios, almacenes reales y distintos `pinentry`.
 
 Descartado por ahora: soltar un archivo de texto sobre una entrada.
