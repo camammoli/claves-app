@@ -1,5 +1,8 @@
 # Historial de cambios
 
+## 0.4.9 — 21/12/2026
+- **La ventana ya no abre más ancha que la pantalla.** En modo clásico se agrandaba sola (el tamaño inicial se calculaba con los 10 botones de abajo a la vez) y en pantallas de 1366×768 los botones de cerrar y maximizar quedaban fuera. Ahora abre como máximo al 90 % del ancho y 85 % del alto del área útil (sin paneles), se acomoda si queda fuera de pantalla, y se maximiza si la pantalla es muy chica. El modo automático también usa el área útil.
+
 ## 0.4.8 — 21/12/2026
 - Interfaz más chica: la barra superior queda con 4 **íconos** (Nueva, Nueva carpeta, Sincronizar, Cuaderno; el nombre sale al apoyar el mouse) y un **menú ☰** con Recargar, Configuración, Formato, Copia de seguridad, Restaurar, Ayuda (F1) y Acerca de. La ventana ya no queda ancha por tener 11 botones con texto.
 - Nuevo **modo compacto** (Configuración → Tamaño de la ventana: Automático / Compacto / Clásico): lista de 220 px, botones de abajo solo con ícono (Borrar conserva el texto), ventana inicial de 820×520. En automático se activa si la pantalla es menor que 1280×720.

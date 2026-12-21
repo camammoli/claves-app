@@ -5,18 +5,18 @@ Si tu problema no está acá, abrí un *issue*: https://github.com/camammoli/cla
 
 ## Instalación
 
-### Al instalar el .deb dice «E: Unsupported file ./claves_0.4.8_all.deb given on commandline»
+### Al instalar el .deb dice «E: Unsupported file ./claves_0.4.9_all.deb given on commandline»
 `apt` no encontró el archivo o lo que bajaste no es un paquete. Causas típicas:
 1. El archivo está en otra carpeta (por ejemplo `Descargas`) y estás parado en otra. `./` significa «la carpeta donde estoy», y `su` o `sudo` no te cambian de carpeta.
-2. El navegador guardó la **página web** de GitHub con nombre `.deb` en lugar del paquete (pesa muy poco, o `file claves_0.4.8_all.deb` dice «HTML document»).
+2. El navegador guardó la **página web** de GitHub con nombre `.deb` en lugar del paquete (pesa muy poco, o `file claves_0.4.9_all.deb` dice «HTML document»).
 
 Solución: bajarlo desde la terminal y usar la ruta completa.
 
-    wget https://github.com/camammoli/claves-app/releases/download/v0.4.8/claves_0.4.8_all.deb
-    sha256sum claves_0.4.8_all.deb      # tiene que coincidir con el que figura en el Release
-    su -c "apt install $PWD/claves_0.4.8_all.deb"
+    wget https://github.com/camammoli/claves-app/releases/download/v0.4.9/claves_0.4.9_all.deb
+    sha256sum claves_0.4.9_all.deb      # tiene que coincidir con el que figura en el Release
+    su -c "apt install $PWD/claves_0.4.9_all.deb"
 
-También está en el espejo de Codeberg: `https://codeberg.org/camammoli/claves-app/releases/download/v0.4.8/claves_0.4.8_all.deb`.
+También está en el espejo de Codeberg: `https://codeberg.org/camammoli/claves-app/releases/download/v0.4.9/claves_0.4.9_all.deb`.
 
 (Dentro de `su` ya sos root y no hace falta `sudo`. Si no tenés `wget`, `curl -LO` con la misma dirección hace lo mismo.)
 

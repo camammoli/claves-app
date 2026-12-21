@@ -9,7 +9,7 @@ Uso:  claves.py [--store RUTA]      (por defecto PASSWORD_STORE_DIR o ~/.passwor
 import hashlib, os, secrets, shutil, string, subprocess, sys, tarfile, tempfile, threading, time
 from pathlib import Path
 
-VERSION = '0.4.8'
+VERSION = '0.4.9'
 FECHA_VERSION = '21/12/2026'
 CLIP_SEGUNDOS = 45          # valor de fábrica; se puede cambiar desde la ventana (opciones.json)
 CLIP_MIN, CLIP_MAX = 5, 600
@@ -771,7 +771,7 @@ def main():
                                  ('cancelar', icono('edit-undo', 'window-close'), 'Cancelar', self.cancelar),
                                  ('mover', icono('go-jump', 'folder-move', 'edit-cut'), 'Mover / renombrar', self.mover),
                                  ('borrar', icono('edit-delete'), 'Borrar', self.borrar)):
-                b = boton(ic, t, fn, t); b.solo_icono_posible = (k != 'borrar'); bot.pack_start(b, False, False, 0); self.botones[k] = b
+                b = boton(ic, t, fn, t); b.solo_icono_posible = (k != 'borrar'); b.set_no_show_all(True); bot.pack_start(b, False, False, 0); self.botones[k] = b
             self.opc = leer_opciones(); self.clip_timer = None
             self.aplicar_compacto(inicial=True); self.tips_copiar()
             self.ultima_actividad = time.monotonic()
@@ -963,15 +963,37 @@ def main():
             self.botones['copiar'].set_tooltip_text(f'Copia la clave (primera línea) al portapapeles para pegarla en otro lado. No duplica la entrada. Se borra sola en {seg} s.')
             self.botones['copiar_u'].set_tooltip_text(f'Copia el usuario (segunda línea) al portapapeles para pegarlo en otro lado. No duplica la entrada. Se borra solo en {seg} s.')
 
+        def area_util(self):
+            # (x, y, ancho, alto) del espacio de trabajo del monitor, sin paneles. CLAVES_AREA_PRUEBA="x,y,w,h" solo para pruebas.
+            falso = os.environ.get('CLAVES_AREA_PRUEBA')
+            if falso:
+                return tuple(int(n) for n in falso.split(','))
+            try:
+                disp = Gdk.Display.get_default()
+                mon = disp.get_primary_monitor() or disp.get_monitor(0)
+                a = mon.get_workarea(); return a.x, a.y, a.width, a.height
+            except Exception:
+                return 0, 0, 1366, 768
+
+        def asegurar_en_pantalla(self, *_):
+            # red de seguridad: que la barra de título (cerrar / maximizar) quede siempre a la vista
+            try:
+                if self.is_maximized(): return False
+                ax, ay, aw, ah = self.area_util(); w, h = self.get_size(); x, y = self.get_position()
+                if w > aw or h > ah:
+                    w, h = min(w, int(aw * .95)), min(h, int(ah * .92)); self.resize(w, h)
+                nx = min(max(x, ax), max(ax, ax + aw - w)); ny = min(max(y, ay), max(ay, ay + ah - h - 40))
+                if (nx, ny) != (x, y): self.move(nx, ny)
+            except Exception:
+                pass
+            return False
+
         def es_compacto(self):
             m = self.opc.get('compacto', 0)
             if m == 1: return True
             if m == 2: return False
-            try:   # automático: pantalla chica
-                mon = Gdk.Display.get_default().get_primary_monitor() or Gdk.Display.get_default().get_monitor(0)
-                g = mon.get_geometry(); return g.width < 1280 or g.height < 720
-            except Exception:
-                return False
+            x, y, w, h = self.area_util()   # automático: pantalla chica (sin contar paneles)
+            return w < 1280 or h < 720
 
         def aplicar_compacto(self, inicial=False):
             c = self.es_compacto()
@@ -980,7 +1002,10 @@ def main():
             self.izq.set_size_request(220 if c else 330, -1)
             self.hb.set_subtitle('' if c else str(store.root))
             if inicial:
-                self.set_default_size(820 if c else 1040, 520 if c else 640)
+                ax, ay, aw, ah = self.area_util()
+                self.set_default_size(min(820 if c else 1040, int(aw * .9)), min(520 if c else 640, int(ah * .85)))
+                if aw < 900 or ah < 600: self.maximize()
+                GLib.timeout_add(400, self.asegurar_en_pantalla)
 
         def vigilar_inactividad(self):
             seg = self.opc['ocultar_segundos']
