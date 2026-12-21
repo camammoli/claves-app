@@ -42,7 +42,7 @@ Modo compacto, para pantallas chicas (se activa solo si la pantalla es menor que
 ## Instalar con el paquete .deb (lo más fácil)
 Bajá `claves_<versión>_all.deb` de [Releases en GitHub](https://github.com/camammoli/claves-app/releases) (o del espejo en [Codeberg](https://codeberg.org/camammoli/claves-app/releases)) e instalalo:
 
-    sudo apt install ./claves_0.4.9_all.deb
+    sudo apt install ./claves_0.4.10_all.deb
 
 (trae como dependencias `pass`, `gnupg`, `python3-gi`, `python3-cairo` y GTK 3). Después buscá «Claves» en el menú. Para armar el `.deb` vos mismo: `packaging/build-deb.sh`.
 

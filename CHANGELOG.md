@@ -1,5 +1,8 @@
 # Historial de cambios
 
+## 0.4.10 — 21/12/2026
+- **Arreglo: los botones de abajo (Clave al portapapeles, Usuario al portapapeles, Mostrar, Editar, Mover / renombrar…) salían vacíos**, sin ícono ni texto. Era un defecto de la 0.4.9: al ocultarlos al inicio, su contenido quedaba sin mostrarse. Quien tenga la 0.4.9 debería actualizar.
+
 ## 0.4.9 — 21/12/2026
 - **La ventana ya no abre más ancha que la pantalla.** En modo clásico se agrandaba sola (el tamaño inicial se calculaba con los 10 botones de abajo a la vez) y en pantallas de 1366×768 los botones de cerrar y maximizar quedaban fuera. Ahora abre como máximo al 90 % del ancho y 85 % del alto del área útil (sin paneles), se acomoda si queda fuera de pantalla, y se maximiza si la pantalla es muy chica. El modo automático también usa el área útil.
 

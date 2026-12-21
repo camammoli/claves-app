@@ -9,7 +9,7 @@ Uso:  claves.py [--store RUTA]      (por defecto PASSWORD_STORE_DIR o ~/.passwor
 import hashlib, os, secrets, shutil, string, subprocess, sys, tarfile, tempfile, threading, time
 from pathlib import Path
 
-VERSION = '0.4.9'
+VERSION = '0.4.10'
 FECHA_VERSION = '21/12/2026'
 CLIP_SEGUNDOS = 45          # valor de fábrica; se puede cambiar desde la ventana (opciones.json)
 CLIP_MIN, CLIP_MAX = 5, 600
@@ -676,7 +676,8 @@ def main():
     def boton(ic, texto, fn, tip=None, solo_icono=False):
         b = Gtk.Button(always_show_image=True)
         caja = Gtk.Box(spacing=6)
-        caja.pack_start(Gtk.Image.new_from_icon_name(ic, Gtk.IconSize.BUTTON), False, False, 0)
+        img = Gtk.Image.new_from_icon_name(ic, Gtk.IconSize.BUTTON); img.show()
+        caja.pack_start(img, False, False, 0); caja.show()   # el botón lleva no_show_all: sus hijos se muestran acá, si no queda vacío
         b.etq = Gtk.Label(label=texto); b.etq.set_no_show_all(True); b.etq.set_visible(not solo_icono)
         caja.pack_start(b.etq, False, False, 0)
         b.add(caja); b.set_tooltip_text(tip or texto); b.connect('clicked', fn)
